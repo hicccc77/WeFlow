@@ -1,0 +1,57 @@
+/* Conversation column: a search bar, rows and folders, with a quiet brass selection. */
+/* Same bar height as the chat header beside it, so their bottom rules line up. */
+.conversation-header { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; min-height: var(--masthead-height); padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); }
+
+.conversation-search { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 12px; border: 1px solid transparent; border-radius: 999px; background: var(--muted); color: var(--muted-foreground); }
+.conversation-search:focus-within { border-color: var(--primary-border); background: var(--card); box-shadow: 0 0 0 2px var(--focus-shadow); }
+.conversation-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--foreground); font-size: 13px; }
+.conversation-search input::placeholder { color: var(--muted-foreground); }
+.conversation-search button { display: grid; flex: 0 0 auto; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.conversation-search button:hover { background: var(--border); color: var(--foreground); }
+
+.conversation-list { min-height: 0; flex: 1; overflow: auto; padding: 6px 8px 12px; transition: opacity .12s ease; }
+.conversation-pane.switching .conversation-list { opacity: .45; pointer-events: none; }
+.conversation-empty { min-height: 160px; }
+.conversation-load-error { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--destructive-border); background: var(--destructive-soft); color: var(--destructive); font-size: var(--font-caption); }
+.conversation-load-error button { padding: 4px 12px; border: 0; border-radius: var(--radius-sm); background: var(--card); color: var(--destructive); cursor: pointer; }
+.conversation-load-error button:disabled { opacity: .5; cursor: default; }
+
+.conversation-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 64px; padding: 0 10px; border: 0; border-radius: 12px; background: transparent; color: inherit; text-align: left; cursor: pointer; transition: background .12s ease; }
+/* Virtualized: each row sits in an absolutely placed slot, measured after it renders. */
+.conversation-canvas { position: relative; width: 100%; }
+.conversation-slot { position: absolute; top: 0; left: 0; width: 100%; }
+.conversation-item:hover { background: var(--list-hover); }
+/* 置顶, as in WeChat: one step off the pane (darker in light, lighter in dark); a run of pinned rows is one block. */
+.conversation-item.pinned { background: var(--list-pinned); }
+.conversation-item.pinned:hover { background: var(--list-pinned-hover); }
+.conversation-item[data-pinned-edge='first'] { border-bottom-right-radius: 0; border-bottom-left-radius: 0; }
+.conversation-item[data-pinned-edge='middle'] { border-radius: 0; }
+.conversation-item[data-pinned-edge='last'] { border-top-left-radius: 0; border-top-right-radius: 0; }
+.conversation-item:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.conversation-item.selected, .conversation-item.selected:hover { border-radius: 12px; background: var(--list-selected); }
+.conversation-item.selected :is(.conversation-title strong, .conversation-title time, .conversation-preview, .conversation-badges) { color: var(--list-selected-foreground); }
+.conversation-item.selected :is(.conversation-title time, .conversation-preview, .conversation-badges) { opacity: .82; }
+.conversation-avatar { width: 44px; height: 44px; font-size: 16px; }
+.conversation-avatar-frame { position: relative; flex: 0 0 auto; display: grid; }
+
+.conversation-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
+.conversation-title { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 8px; }
+.conversation-title strong { overflow: hidden; color: var(--foreground); font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-title time { flex: 0 0 auto; color: var(--muted-foreground); font-size: 11px; }
+.conversation-subline { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.conversation-preview { min-width: 0; flex: 1; overflow: hidden; color: var(--muted-foreground); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-badges { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; color: var(--muted-foreground); }
+.conversation-badges:empty { display: none; }
+.conversation-badges small { padding: 0 4px; border-radius: 4px; background: var(--muted); font-size: 11px; white-space: nowrap; }
+.unread-dot { position: absolute; top: -6px; right: -6px; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--destructive); color: var(--on-danger); font-size: 11px; font-style: normal; font-weight: 600; line-height: 1; }
+.unread-dot.muted { top: -4px; right: -4px; min-width: 10px; width: 10px; height: 10px; padding: 0; border-radius: 50%; }
+
+.conversation-avatar.special-conversation-avatar { background: transparent; }
+.special-conversation-avatar > svg { display: block; width: 100%; height: 100%; }
+.folded-conversation-toggle .conversation-subline > svg { flex: 0 0 auto; color: var(--muted-foreground); transition: transform .12s ease; }
+.folded-conversation-toggle .conversation-subline > svg.expanded { transform: rotate(180deg); }
+.folded-conversation-toggle.is-open { background: var(--list-hover); }
+/* A folder's members follow it, indented under its rule. */
+.conversation-slot.nested { padding-left: 18px; }
+.conversation-slot.nested::before { content: ''; position: absolute; top: 6px; bottom: 6px; left: 8px; border-left: 2px solid var(--border); border-radius: 1px; }
+.conversation-folder-empty { margin: 0 0 0 18px; padding: 8px 10px; color: var(--muted-foreground); font-size: 12px; line-height: 1.6; }

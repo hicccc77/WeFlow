@@ -1,0 +1,5 @@
+:root { --background: #fff; --foreground: #27272a; --muted: #f4f4f5; --muted-foreground: #71717a; --border: #e4e4e7; --card: #fff; --popover: #fff; --radius-sm: 12px; --radius-lg: 16px; --avatar-fallback: #e4e4e7; --avatar-fallback-foreground: #52525b; --font-body: 14px; --font-caption: 12px; --font-sans: 'Segoe UI', sans-serif; --motion-fast: 100ms; --ease-out: ease-out; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font-sans); background: #fff; }
+#root { position: absolute; bottom: 24px; left: 20px; width: 260px; }
+button { font: inherit; }

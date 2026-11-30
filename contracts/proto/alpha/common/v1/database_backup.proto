@@ -1,0 +1,51 @@
+syntax = "proto3";
+package alpha.common.v1;
+
+message DatabaseBackupOptions {
+  bool include_images = 1;
+  bool include_videos = 2;
+  bool include_files = 3;
+}
+message DatabaseBackupDatabase {
+  string kind = 1;
+  string relative_path = 2;
+  uint64 tables = 3;
+  uint64 rows = 4;
+}
+message DatabaseBackupInfo {
+  string inspection_id = 1;
+  string source_subject = 2;
+  string created_at = 3;
+  repeated DatabaseBackupDatabase databases = 4;
+  uint64 tables = 5;
+  uint64 rows = 6;
+  uint64 images = 7;
+  uint64 videos = 8;
+  uint64 files = 9;
+  bool can_restore = 10;
+  string error_code = 11;
+  uint64 excluded_tables = 12;
+}
+message DatabaseBackupJob {
+  string job_id = 1;
+  string account_id = 2;
+  string operation = 3;
+  string state = 4;
+  string phase = 5;
+  uint64 current = 6;
+  uint64 total = 7;
+  uint64 bytes_done = 8;
+  string archive_path = 9;
+  string error_code = 10;
+  uint64 inserted = 11;
+  uint64 ignored = 12;
+  uint64 skipped = 13;
+  bool commit_unknown = 14;
+  DatabaseBackupInfo info = 15;
+  uint64 rows_done = 16;
+}
+message DatabaseBackupResponse {
+  bool supported = 1;
+  DatabaseBackupJob job = 2;
+  repeated DatabaseBackupJob jobs = 3;
+}

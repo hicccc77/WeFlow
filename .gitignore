@@ -1,0 +1,12 @@
+node_modules/
+**/node_modules/
+apps/desktop/out/
+apps/desktop/release-lite/
+apps/desktop/electron.vite.config.*.mjs
+.env
+.env.*
+*.log
+*.tmp
+__pycache__/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package alpha.capture.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/security/v1/security.proto";
+
+service MaterialCaptureWorker {
+  rpc StartCapture(StartCaptureRequest) returns (StartCaptureResponse);
+  rpc WatchCapture(WatchCaptureRequest) returns (stream CaptureEvent);
+  rpc CancelCapture(CancelCaptureRequest) returns (CancelCaptureResponse);
+}
+
+message CaptureTarget {
+  string account_id = 1;
+  uint32 process_id = 2;
+  bytes binary_fingerprint = 3;
+  string version_label = 4;
+}
+
+message StartCaptureRequest {
+  string run_id = 1;
+  CaptureTarget target = 2;
+  alpha.security.v1.MaterialIngestTicket ingest_ticket = 3;
+  uint32 timeout_seconds = 4;
+}
+
+message StartCaptureResponse {
+  string capture_id = 1;
+}
+
+message WatchCaptureRequest {
+  string capture_id = 1;
+  uint64 after_event_seq = 2;
+}
+
+enum CapturePhase {
+  CAPTURE_PHASE_UNSPECIFIED = 0;
+  CAPTURE_PHASE_ATTACHING = 1;
+  CAPTURE_PHASE_SCANNING_FEATURES = 2;
+  CAPTURE_PHASE_WAITING_ACTIVITY = 3;
+  CAPTURE_PHASE_VALIDATING = 4;
+  CAPTURE_PHASE_SEALING = 5;
+  CAPTURE_PHASE_COMPLETED = 6;
+}
+
+enum CaptureNextAction {
+  CAPTURE_NEXT_ACTION_UNSPECIFIED = 0;
+  CAPTURE_NEXT_ACTION_OPEN_OFFICIAL_HISTORY = 1;
+  CAPTURE_NEXT_ACTION_SCROLL_OFFICIAL_HISTORY = 2;
+  CAPTURE_NEXT_ACTION_OPEN_CHAT = 3;
+  CAPTURE_NEXT_ACTION_SEND_PROBE_TEXT = 4;
+}
+
+message CaptureNextStep {
+  CaptureNextAction action = 1;
+  string message_key = 2;
+}
+
+message FeatureMatchEvidence {
+  string feature_id = 1;
+  uint32 match_count = 2;
+  bytes code_fingerprint = 3;
+  bool runtime_observed = 4;
+}
+
+message CaptureProgress {
+  CapturePhase phase = 1;
+  uint32 completed_steps = 2;
+  uint32 total_steps = 3;
+  string message_key = 4;
+}
+
+message CaptureCompleted {
+  alpha.security.v1.MaterialBundleDescriptor sealed_bundle = 1;
+  repeated FeatureMatchEvidence evidence = 2;
+}
+
+message CaptureFailed {
+  alpha.common.v1.AlphaError error = 1;
+}
+
+message CaptureEvent {
+  string capture_id = 1;
+  uint64 event_seq = 2;
+  uint64 created_at_unix_ms = 3;
+  oneof event {
+    CaptureProgress progress = 10;
+    FeatureMatchEvidence feature_match = 11;
+    CaptureCompleted completed = 12;
+    CaptureFailed failed = 13;
+    CaptureNextStep next_step = 14;
+  }
+}
+
+message CancelCaptureRequest {
+  string capture_id = 1;
+  string reason_code = 2;
+}
+
+message CancelCaptureResponse {
+  bool cancellation_requested = 1;
+}

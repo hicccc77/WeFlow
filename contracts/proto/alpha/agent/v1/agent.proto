@@ -1,0 +1,679 @@
+syntax = "proto3";
+
+package alpha.agent.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/common/v1/jobs.proto";
+
+service AgentRuns {
+  rpc CreateRun(CreateAgentRunRequest) returns (CreateAgentRunResponse);
+  rpc GetRun(GetAgentRunRequest) returns (AgentRun);
+  rpc WatchRun(WatchAgentRunRequest) returns (stream AgentEvent);
+  rpc CancelRun(CancelAgentRunRequest) returns (CancelAgentRunResponse);
+  rpc ProvideInput(ProvideAgentInputRequest) returns (ProvideAgentInputResponse);
+  rpc DecideApproval(DecideAgentApprovalRequest) returns (DecideAgentApprovalResponse);
+}
+
+// Internal Engine<->Node model host protocol. Tool execution remains in Engine.
+service AgentModelHost {
+  rpc Hello(AgentHostHelloRequest) returns (AgentHostHelloResponse);
+  rpc RunTurn(RunModelTurnRequest) returns (stream ProviderEvent);
+  rpc CancelTurn(CancelModelTurnRequest) returns (CancelModelTurnResponse);
+  rpc SubmitToolResults(SubmitToolResultsRequest) returns (SubmitToolResultsResponse);
+  rpc SubmitSourceRead(SubmitSourceReadRequest) returns (SubmitSourceReadResponse);
+  rpc SubmitRecoveryRead(SubmitRecoveryReadRequest) returns (SubmitRecoveryReadResponse);
+  rpc SubmitTextPresentation(SubmitTextPresentationRequest) returns (SubmitTextPresentationResponse);
+}
+
+enum AgentRole {
+  AGENT_ROLE_UNSPECIFIED = 0;
+  AGENT_ROLE_USER = 1;
+  AGENT_ROLE_ASSISTANT = 2;
+  AGENT_ROLE_SYSTEM = 3;
+  AGENT_ROLE_TOOL = 4;
+}
+
+message StructuredValue {
+  // canonical_json must validate against the immutable schema_id registered in
+  // the Tool Catalog. Dynamic tool data is never accepted without a schema id.
+  string schema_id = 1;
+  bytes canonical_json = 2;
+}
+
+message FileRef {
+  string artifact_id = 1;
+  string media_type = 2;
+  string display_name = 3;
+}
+
+message AgentContentPart {
+  oneof part {
+    string text = 1;
+    FileRef file = 2;
+    StructuredValue data = 3;
+  }
+}
+
+// Gateway-owned origin for a stored public assistant output. It is not a
+// client delivery/read acknowledgement and does not establish external facts.
+// Opaque author drafts and caller-supplied history cannot create this record.
+message RecordedPublicOutput {
+  uint32 version = 1;
+  string conversation_id = 2;
+  string source_run_id = 3;
+  string source_turn_id = 4;
+  string output_message_id = 5;
+  string text_sha256 = 6;
+  string emission = 7;
+  string completion = 8;
+}
+
+message AgentMessage {
+  string message_id = 1;
+  AgentRole role = 2;
+  repeated AgentContentPart parts = 3;
+  uint64 created_at_unix_ms = 4;
+  // Optional provenance, negotiated at protocol minor 23. Native model history
+  // rendering ignores this field; encrypted context replay preserves it.
+  RecordedPublicOutput recorded_output = 5;
+}
+
+message AgentScope {
+  oneof scope {
+    bool global = 1;
+    string account_id = 2;
+    string conversation_id = 3;
+    string official_account_id = 4;
+    string persona_id = 5;
+    string bot_id = 6;
+  }
+}
+
+message ToolDescriptor {
+  string tool_name = 1;
+  string version = 2;
+  string input_schema_id = 3;
+  string output_schema_id = 4;
+  string required_feature = 5;
+  repeated string required_caller_scopes = 6;
+  string side_effect_class = 7;
+  string approval_policy = 8;
+  uint64 timeout_ms = 9;
+  // UTF-8 object JSON Schema from the registered input validator. HTTP model
+  // providers require this body; a schema id alone is not a parameter schema.
+  bytes input_json_schema = 10;
+  string description = 11;
+}
+
+message CreateAgentRunRequest {
+  string conversation_id = 1;
+  repeated AgentMessage messages = 2;
+  AgentScope scope = 3;
+  string agent_profile_id = 4;
+  repeated string enabled_tool_names = 5;
+  string idempotency_key = 6;
+}
+
+message CreateAgentRunResponse {
+  AgentRun run = 1;
+}
+
+enum AgentRunState {
+  AGENT_RUN_STATE_UNSPECIFIED = 0;
+  AGENT_RUN_STATE_QUEUED = 1;
+  AGENT_RUN_STATE_LEASING = 2;
+  AGENT_RUN_STATE_STARTING = 3;
+  AGENT_RUN_STATE_RUNNING = 4;
+  AGENT_RUN_STATE_WAITING_TOOL = 5;
+  AGENT_RUN_STATE_WAITING_APPROVAL = 6;
+  AGENT_RUN_STATE_WAITING_INPUT = 7;
+  AGENT_RUN_STATE_CHECKPOINTING = 8;
+  AGENT_RUN_STATE_RETRY_WAIT = 9;
+  AGENT_RUN_STATE_CANCEL_REQUESTED = 10;
+  AGENT_RUN_STATE_CANCELED = 11;
+  AGENT_RUN_STATE_COMPLETED = 12;
+  AGENT_RUN_STATE_COMPLETED_WITH_ERRORS = 13;
+  AGENT_RUN_STATE_FAILED = 14;
+}
+
+message AgentRun {
+  string run_id = 1;
+  string conversation_id = 2;
+  AgentRunState state = 3;
+  string agent_profile_id = 4;
+  AgentScope scope = 5;
+  uint64 latest_event_seq = 6;
+  uint64 created_at_unix_ms = 7;
+  uint64 updated_at_unix_ms = 8;
+  uint64 finished_at_unix_ms = 9;
+  alpha.common.v1.AlphaError error = 10;
+}
+
+message GetAgentRunRequest {
+  string run_id = 1;
+}
+
+message WatchAgentRunRequest {
+  string run_id = 1;
+  uint64 after_event_seq = 2;
+}
+
+message TextDelta {
+  string message_id = 1;
+  string delta = 2;
+  // Optional display hint from the provider's message phase: commentary or final_answer.
+  // Absence is unknown, never evidence that tool work has finished. Not an admission signal.
+  optional string output_phase = 3;
+}
+
+// Retained in the private Run trace; never appended to the delivered assistant message.
+message AnswerDraftDelta {
+  string message_id = 1;
+  string delta = 2;
+  string phase = 3;
+}
+
+message ReasoningDelta {
+  string delta = 1;
+}
+
+message ToolCallRequested {
+  string tool_call_id = 1;
+  string tool_name = 2;
+  StructuredValue arguments = 3;
+}
+
+message ToolCallCompleted {
+  string tool_call_id = 1;
+  string tool_name = 2;
+  StructuredValue result = 3;
+  alpha.common.v1.AlphaError error = 4;
+  // Engine-owned immutable source identity; not a model-provided locator.
+  TaskSourceRef source_ref = 5;
+}
+
+// Protocol minor 4. These identify application-owned snapshots, never arbitrary
+// files, database queries, or proof of model presentation/understanding.
+message TaskSourceRef {
+  string task_id = 1;
+  string source_id = 2;
+  string body_sha256 = 3;
+  uint64 size_bytes = 4;
+  string schema_id = 5;
+  string tool_name = 6;
+  // Empty for historical snapshots with no registered text contract.
+  string text_contract = 7;
+  // Minor 43: absent retains the tool-result contract. "dialogue" identifies
+  // an Engine context snapshot with an empty tool_name, never a fake tool call.
+  optional string source_kind = 8;
+}
+message TaskSourceWorkspace {
+  string task_id = 1;
+  // Protocol minor 6: successful text views require Engine acknowledgement.
+  bool record_text_presentations = 2;
+  // Minor 10: refresh actual task instruction bodies and validate proposals.
+  optional bool track_task_guidance = 3;
+  // Minor 12: journal validated review work separately from draft text. Requires
+  // guidance roundtrips as ordered commit fences; recovery.v4 retains its state.
+  optional bool record_delivery_state = 4;
+  // Minor 14: retain rejected review attempts as delivery-work.v2 and restore
+  // them through recovery.v5. Requires committed delivery state and guidance.
+  optional bool record_review_rejections = 5;
+  // Minor 15: explicitly typed original-text / owner-readable-display spans.
+  // Requires record_text_presentations; old spans keep their original identity.
+  optional bool record_display_text_presentations = 6;
+  // Minor 16: explicitly commit complete, withheld answer artifacts before
+  // review requests; recovery.v6 retains them without inventing a verdict.
+  // Requires delivery state and task guidance commit fences.
+  optional bool record_pending_answers = 7;
+  // Minor 18: persist independent understanding calibration against explicit
+  // response preparations. Requires guidance and text-presentation receipts;
+  // disabled unless this capability is explicitly offered by the Gateway.
+  optional bool calibrate_response_preparations = 8;
+  // Minor 24: preserve independent reader inputs, exact request binding and
+  // complete raw opinions as delivery-work.v4. Requires guidance and state.
+  optional bool record_reader_reviews = 9;
+  // Minor 25: commit the exact prepared reader body before any HTTP send.
+  // A prepared checkpoint is not evidence that the request was sent.
+  optional bool record_reader_requests = 10;
+  // Minor 27: accept scoped reader opinion v4 when the current author explicitly
+  // selected an eligible analysis scope. General work retains opinion v3.
+  // Requires prepared reader requests, reader records, state and guidance.
+  optional bool record_scoped_reader_reviews = 11;
+  // Minor 31: a freshly observed selection for this exact author Run. Program
+  // work only; not an inherited domain, evidence, or a composition approval.
+  TaskRecoveryRef analysis_scope_state = 12;
+  // Minor 32: Host-only, success-observed independent source views. These do
+  // not approve understanding or enter the author's model history.
+  optional bool record_independent_sources = 13;
+  TaskRecoveryRef independent_source_state = 14;
+  // Minor 33: independent early/fact inputs; response schemas and judgments
+  // stay unchanged. Private program traces never enter author history.
+  optional bool independent_review_profiles = 15;
+  // Minor 34: scoped reader opinion v5 records reception before content
+  // assessment in the existing reader request. Requires all scoped reader
+  // journal capabilities; absent keeps the original v4 contract.
+  optional bool record_reader_reception_reviews = 16;
+  // Minor 35: explanation sufficiency is a third responsibility in the same
+  // early request, only for a current explicit emotional/conversation scope.
+  // Requires early calibration and independent review material capabilities;
+  // absent/general retains the original v3 request and responsibilities.
+  optional bool calibrate_explanation_sufficiency = 17;
+  // Minor 36: persist paired read-operation provenance in source snapshot v2.
+  // Only current explicit emotional/chat factual duties project it to models.
+  optional bool record_reading_operations = 18;
+  // Minor 37: explicit scoped selection of a saved complete candidate for
+  // fresh review. This never reuses a previous readiness verdict.
+  optional bool review_saved_candidates = 19;
+  // Minor 38: current scoped author input, durable return to original research.
+  optional bool scoped_author_composition = 20;
+  // Minor 41: the researching Agent streams its answer directly. No pending
+  // candidate, post-writing review, saved selection or automatic rewriting.
+  // Source/understanding records remain available before writing.
+  optional bool single_pass_response = 21;
+  // Minor 43: exact original dialogue text and its origin survive note binding.
+  // Registration alone does not prove these parts reached a model request.
+  optional bool record_dialogue_sources = 22;
+  TaskSourceRef dialogue_source = 23;
+  // Minor 44: frozen task-scoped catalogue for optional local dialogue reads.
+  TaskRecoveryRef dialogue_source_index = 24;
+}
+message ProviderSourceRead {
+  string request_id = 1;
+  TaskSourceRef source = 2;
+  uint64 offset_bytes = 3;
+  uint32 limit_bytes = 4;
+}
+message TaskSourceReadResult {
+  string request_id = 1;
+  TaskSourceRef source = 2;
+  uint64 offset_bytes = 3;
+  bytes data = 4;
+  alpha.common.v1.AlphaError error = 5;
+}
+message SubmitSourceReadRequest {
+  string run_id = 1;
+  string turn_id = 2;
+  TaskSourceReadResult result = 3;
+}
+message SubmitSourceReadResponse { bool accepted = 1; }
+
+// Protocol minor 5. Program recovery data is distinct from source evidence.
+message TaskRecoveryRef {
+  string document_id = 1;
+  string task_id = 2;
+  string reader_run_id = 3;
+  string kind = 4;
+  string scope_sha256 = 5;
+  string body_sha256 = 6;
+  uint64 size_bytes = 7;
+}
+message ProviderRecoveryRead {
+  string request_id = 1;
+  TaskRecoveryRef document = 2;
+  uint64 offset_bytes = 3;
+  uint32 limit_bytes = 4;
+}
+message TaskRecoveryReadResult {
+  string request_id = 1;
+  TaskRecoveryRef document = 2;
+  uint64 offset_bytes = 3;
+  bytes data = 4;
+}
+message SubmitRecoveryReadRequest {
+  string run_id = 1;
+  string turn_id = 2;
+  TaskRecoveryReadResult result = 3;
+}
+message SubmitRecoveryReadResponse { bool accepted = 1; }
+
+// Protocol minor 6. A completed request's text view, never a model assertion.
+message TaskSourceTextRange {
+  TaskSourceRef source = 1;
+  string segment_key = 2;
+  uint64 start_utf16 = 3;
+  uint64 end_utf16 = 4;
+  string text_sha256 = 5;
+}
+message ProviderTextPresentation {
+  string request_key = 1;
+  string request_body_sha256 = 2;
+  string purpose = 3;
+  repeated TaskSourceTextRange ranges = 4;
+}
+message TaskTextPresentationReceipt {
+  string presentation_id = 1;
+  string request_body_sha256 = 2;
+  uint32 range_count = 3;
+}
+message SubmitTextPresentationRequest {
+  string run_id = 1;
+  string turn_id = 2;
+  string request_key = 3;
+  TaskTextPresentationReceipt receipt = 4;
+}
+message SubmitTextPresentationResponse { bool accepted = 1; }
+
+message ApprovalRequested {
+  string approval_id = 1;
+  string tool_call_id = 2;
+  string policy_code = 3;
+  string summary = 4;
+  uint64 expires_at_unix_ms = 5;
+}
+
+message InputRequested {
+  string input_request_id = 1;
+  string input_schema_id = 2;
+  string prompt = 3;
+  uint64 expires_at_unix_ms = 4;
+}
+
+message UsageReported {
+  // All prompt tokens of the request, cached ones included.
+  uint64 input_tokens = 1;
+  // All generated tokens, reasoning included.
+  uint64 output_tokens = 2;
+  uint64 cache_read_tokens = 3;
+  uint64 cache_write_tokens = 4;
+  string provider_request_id = 5;
+  // Part of `output_tokens` the provider reported as reasoning; 0 when unknown.
+  uint64 reasoning_tokens = 6;
+  // What the request was for: empty for the answer itself, "compaction" for a context summary.
+  string purpose = 7;
+  // Exact original-text portions included in this successful model request.
+  // No message bodies, credentials, or private locators. Absent for older hosts.
+  ProviderReadCoverage read_coverage = 8;
+}
+
+message ProviderReadCoverage { repeated ProvidedMessageText messages = 1; }
+message ProvidedMessageText {
+  string message_id = 1;
+  string conversation_id = 2;
+  // Original message UTF-16 offsets, half-open; excludes synthetic clipping notes.
+  uint32 start_utf16 = 3;
+  uint32 end_utf16 = 4;
+  string text_sha256 = 5;
+}
+
+// A model request that failed in a way worth another try, reported before the wait.
+message ProviderRetry {
+  // Stable failure class: rate_limit, server, timeout, transport or stream.
+  string reason = 1;
+  // The attempt about to start (2 for the first retry) and the most there will be.
+  uint32 attempt = 2;
+  uint32 max_attempts = 3;
+  uint64 delay_ms = 4;
+  // The reply was cut off after text was shown: the next request continues it.
+  bool continues_text = 5;
+}
+
+// The conversation was condensed to fit the model's window.
+message ProviderCompaction {
+  // proactive: the estimate crossed the budget; overflow: the provider refused the request.
+  string trigger = 1;
+  uint64 tokens_before = 2;
+  uint64 tokens_after = 3;
+  uint32 cleared_results = 4;
+  uint32 summarized_messages = 5;
+}
+
+message AgentCheckpointCommitted {
+  string checkpoint_id = 1;
+  uint32 completed_turns = 2;
+  string recovery_mode = 3;
+}
+
+message AgentRunCompleted {
+  AgentMessage final_message = 1;
+  repeated alpha.common.v1.ArtifactRef artifacts = 2;
+}
+
+message AgentEvent {
+  string run_id = 1;
+  uint64 event_seq = 2;
+  uint64 created_at_unix_ms = 3;
+  oneof event {
+    AgentRun state_snapshot = 10;
+    TextDelta text_delta = 11;
+    ReasoningDelta reasoning_delta = 12;
+    ToolCallRequested tool_call_requested = 13;
+    ToolCallCompleted tool_call_completed = 14;
+    ApprovalRequested approval_requested = 15;
+    InputRequested input_requested = 16;
+    UsageReported usage = 17;
+    AgentCheckpointCommitted checkpoint = 18;
+    AgentRunCompleted completed = 19;
+  }
+}
+
+message CancelAgentRunRequest {
+  string run_id = 1;
+  string reason_code = 2;
+}
+
+message CancelAgentRunResponse {
+  AgentRun run = 1;
+}
+
+message ProvideAgentInputRequest {
+  string run_id = 1;
+  string input_request_id = 2;
+  StructuredValue input = 3;
+  string idempotency_key = 4;
+}
+
+message ProvideAgentInputResponse {
+  AgentRun run = 1;
+}
+
+message DecideAgentApprovalRequest {
+  enum Decision {
+    DECISION_UNSPECIFIED = 0;
+    DECISION_APPROVE_ONCE = 1;
+    DECISION_DENY = 2;
+  }
+  string run_id = 1;
+  string approval_id = 2;
+  Decision decision = 3;
+  string idempotency_key = 4;
+}
+
+message DecideAgentApprovalResponse {
+  AgentRun run = 1;
+}
+
+// Protocol minor 3 negotiates private generation drafts and mandatory delivery verification.
+// Review-required turns must not run with a peer that negotiates a lower minor.
+message AgentHostHelloRequest {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string engine_build_id = 3;
+  bytes nonce = 4;
+}
+
+message AgentHostHelloResponse {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string host_build_id = 3;
+  repeated string provider_kinds = 4;
+  bytes nonce = 5;
+}
+
+message ProviderProfileRef {
+  string profile_id = 1;
+  string provider_kind = 2;
+  string model_id = 3;
+  string credential_delivery_ticket = 4;
+}
+
+// Optional provider-facing structured-output constraint. The Engine owns the
+// immutable schema identifier and canonical JSON Schema bytes; provider hosts
+// may translate it to their native wire shape but must never weaken `strict`.
+message StructuredOutputContract {
+  string schema_id = 1;
+  bytes canonical_json_schema = 2;
+  bool strict = 3;
+}
+
+message RunModelTurnRequest {
+  string run_id = 1;
+  string turn_id = 2;
+  ProviderProfileRef provider = 3;
+  repeated AgentMessage context = 4;
+  repeated ToolDescriptor tools = 5;
+  string prompt_cache_key = 6;
+  StructuredOutputContract structured_output = 7;
+  // Requested thinking depth: "", none, low, medium, high, xhigh or max. Empty
+  // keeps the provider default; hosts map it to each provider's native knob.
+  string reasoning_effort = 8;
+  // Engine-owned replay of a stopped turn's durable tool history. Never supplied
+  // by the renderer and never interpreted as new tool execution.
+  StructuredValue recovery_context = 9;
+  TaskSourceWorkspace source_workspace = 10;
+}
+
+message ProviderFinish {
+  string reason_code = 1;
+  string provider_response_id = 2;
+}
+
+message ProviderFailure {
+  alpha.common.v1.AlphaError error = 1;
+  bool context_may_be_resumable = 2;
+}
+
+message ProviderEvent {
+  string run_id = 1;
+  string turn_id = 2;
+  uint64 event_seq = 3;
+  oneof event {
+    TextDelta text_delta = 10;
+    ReasoningDelta reasoning_delta = 11;
+    ToolCallRequested tool_call = 12;
+    UsageReported usage = 13;
+    ProviderFinish finish = 14;
+    ProviderFailure failure = 15;
+    ProviderRetry retry = 16;
+    ProviderCompaction compaction = 17;
+    ProviderLocalTool local_tool = 18;
+    AnswerDraftDelta answer_draft = 19;
+    ProviderSourceRead source_read = 20;
+    ProviderRecoveryRead recovery_read = 21;
+    ProviderTextPresentation text_presentation = 22;
+    ProviderWorkStateWrite work_state_write = 23;
+    ProviderTaskGuidance task_guidance = 24;
+    ProviderCalibrationWrite calibration_write = 25;
+    ProviderContextUsage context_usage = 26;
+  }
+}
+
+// Negotiated at minor 46. Current physical request size; display only, never
+// billing or admission. Older peers continue using reported input usage.
+message ProviderContextUsage {
+  uint64 input_tokens = 1;
+  uint64 context_window = 2;
+  bool estimated = 3;
+  string model_id = 4;
+}
+
+// Observation of a Provider-host local read, never an Engine execution request.
+message ProviderLocalTool {
+  ToolCallRequested call = 1;
+  // Absent: observation immediately before a local read starts. Present:
+  // observation after it ends. Neither form dispatches an Engine tool.
+  ToolCallCompleted result = 2;
+}
+
+message CancelModelTurnRequest {
+  string run_id = 1;
+  string turn_id = 2;
+  string reason_code = 3;
+}
+
+message CancelModelTurnResponse {
+  bool cancellation_requested = 1;
+}
+
+message SubmitToolResultsRequest {
+  string run_id = 1;
+  string turn_id = 2;
+  repeated ToolCallCompleted results = 3;
+}
+
+message SubmitToolResultsResponse {
+  bool accepted = 1;
+}
+
+// Minor 8: trusted Host program-state transfer, never a model/business write.
+// Minor 9 additionally supports the optional work_view identity manifest and
+// recovery.v3: frozen-prefix selection, preserved calls, current note focus.
+// begin freezes the actual Engine journal scope; append is <=64KiB; seal
+// verifies all bytes. A sealed value is not an activated work view.
+message ProviderWorkStateWrite {
+  string request_id = 1;
+  string checkpoint_key = 2;
+  string phase = 3;
+  string document_id = 4;
+  uint64 offset_bytes = 5;
+  bytes data = 6;
+  uint64 size_bytes = 7;
+  string body_sha256 = 8;
+  string tool_call_id = 9;
+}
+
+// Minor 18: framed Host-authored calibration records. append is <=64KiB;
+// commit checks the exact whole value before the Kernel acknowledges adoption.
+// This is program work storage, not an evidence source or a model tool.
+message ProviderCalibrationWrite {
+  string request_id = 1;
+  string record_id = 2;
+  string phase = 3;
+  uint64 offset_bytes = 4;
+  bytes data = 5;
+  uint64 size_bytes = 6;
+  string body_sha256 = 7;
+}
+message TaskCalibrationWriteReceipt {
+  string request_id = 1;
+  string record_id = 2;
+  uint64 next_offset = 3;
+  StructuredValue committed = 4;
+  string body_sha256 = 5;
+}
+message SubmitCalibrationWriteRequest {
+  string run_id = 1;
+  string turn_id = 2;
+  TaskCalibrationWriteReceipt receipt = 3;
+}
+message SubmitCalibrationWriteResponse { bool accepted = 1; }
+message TaskWorkStateWriteReceipt {
+  string request_id = 1;
+  string document_id = 2;
+  uint64 next_offset = 3;
+  TaskRecoveryRef document = 4;
+}
+message SubmitWorkStateWriteRequest {
+  string run_id = 1;
+  string turn_id = 2;
+  TaskWorkStateWriteReceipt receipt = 3;
+}
+message SubmitWorkStateWriteResponse { bool accepted = 1; }
+
+// Program-only task instruction snapshots, never source evidence or a model tool.
+message ProviderTaskGuidance {
+  string request_id = 1;
+  string phase = 2; // snapshot / validate
+  TaskRecoveryRef snapshot = 3;
+  string request_body_sha256 = 4;
+  uint64 guidance_revision = 5;
+}
+message TaskGuidanceResult {
+  string request_id = 1;
+  TaskRecoveryRef snapshot = 2;
+  uint64 guidance_revision = 3;
+  bool current = 4;
+  string request_body_sha256 = 5;
+}
+message SubmitTaskGuidanceRequest { string run_id = 1; string turn_id = 2; TaskGuidanceResult result = 3; }
+message SubmitTaskGuidanceResponse { bool accepted = 1; }

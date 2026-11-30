@@ -1,0 +1,209 @@
+/* 私聊分析 / 群聊分析: sticky glass control bar, then numbered sections on plain paper.
+   Shares buttons, banners and grids with analytics.css. Tokens only. */
+.analytics-panel { display: flex; min-width: 0; min-height: 0; flex: 1 1 auto; flex-direction: column; }
+.aggregate-scroll { min-height: 0; flex: 1 1 auto; overflow: auto; padding: 0; background: var(--card); }
+/* Both scrollers host the sticky bar; AggregateToolbar writes its live height, so focus moves
+   and chart keys bring a control out from under the bar instead of stopping beneath it. */
+.aggregate-scroll, .analytics-report-column { scroll-padding-top: calc(var(--aggregate-bar-height, 57px) + 8px); }
+.aggregate-view, .aggregate-group { display: block; min-width: 0; }
+.aggregate-body { container: analytics-body / inline-size; display: grid; max-width: 1120px; box-sizing: content-box; align-content: start; gap: 16px; margin: 0 auto; padding: 32px 48px 96px; }
+.aggregate-report { display: flex; min-width: 0; flex-direction: column; gap: 56px; transition: opacity var(--motion-slow) var(--ease-out); }
+.aggregate-report[data-stale='true'] { opacity: .45; }
+
+/* Control bar: sticks at the top of the scroller; its row lines up with the content column. */
+.aggregate-toolbar { position: sticky; top: 0; z-index: var(--z-sticky); padding: 0 48px; border-bottom: 1px solid var(--glass-border); background: var(--glass-surface); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+.aggregate-toolbar-row { display: flex; max-width: 1120px; min-height: 56px; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 auto; padding: 10px 0; }
+.aggregate-toolbar-status { margin-left: auto; color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aggregate-toolbar-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.aggregate-toolbar-status + .aggregate-toolbar-actions { margin-left: 0; }
+.aggregate-toolbar-break { display: none; }
+.aggregate-toolbar-progress { max-width: 1120px; margin: 0 auto; padding: 0 0 10px; }
+
+/* Progress: one line of copy, then a 2px track */
+.aggregate-progress { display: grid; gap: 8px; }
+.aggregate-progress-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--foreground); font: 400 13px/1.4 var(--font-sans); }
+.aggregate-progress-row > svg { flex: 0 0 auto; color: var(--primary-ink); }
+.aggregate-progress-row > span { min-width: 0; flex: 1 1 auto; font-variant-numeric: tabular-nums; }
+.aggregate-progress-row > small { color: var(--warning); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+.aggregate-progress-row > .analytics-button { min-height: 28px; padding: 0 10px; }
+.aggregate-progress-track { position: relative; height: 2px; overflow: hidden; background: var(--muted); }
+.aggregate-progress-track > span { display: block; height: 100%; background: var(--primary); transition: width .3s ease; }
+.aggregate-progress-track[data-indeterminate='true'] > span { width: 30%; animation: aggregate-indeterminate 1.4s ease-in-out infinite; }
+@keyframes aggregate-indeterminate { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+
+/* Numbered section: index · title · ⓘ · strong rule · aside */
+.analytics-section { --section-ink: var(--primary); min-width: 0; }
+.analytics-section[data-accent='time'] { --section-ink: var(--accent-time); }
+.analytics-section[data-accent='people'] { --section-ink: var(--accent-people); }
+.analytics-section-head { display: flex; min-width: 0; align-items: center; gap: 12px; margin-bottom: 24px; }
+.analytics-section-index { flex: 0 0 auto; color: var(--section-ink, var(--primary)); font: 600 13px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.analytics-section-head h2 { flex: 0 0 auto; margin: 0; color: var(--foreground); font: var(--text-section); }
+.analytics-section-head .ui-info-hint { margin-left: -8px; }
+.analytics-section-rule { min-width: 24px; height: 1px; flex: 1 1 auto; background: var(--rule-strong); }
+.analytics-section-aside { flex: 0 1 auto; color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+/* An aside given in parts wraps only between them when the head runs out of room. */
+.analytics-section-aside:has(> span) { white-space: normal; }
+.analytics-section-aside > span { white-space: nowrap; }
+
+/* 总览: the count set large beside the monthly trend, then the stat strip */
+.aggregate-overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px 48px; margin-bottom: 28px; }
+.aggregate-hero { display: grid; min-width: 0; justify-items: start; gap: 6px; }
+.aggregate-hero-kicker { color: var(--muted-foreground); font: var(--text-kicker); letter-spacing: .16em; font-variant-numeric: tabular-nums; }
+.aggregate-hero-figure { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 2px 0 4px; }
+.aggregate-hero-figure strong { color: var(--foreground); font: var(--text-hero); letter-spacing: -.025em; font-variant-numeric: lining-nums proportional-nums; font-optical-sizing: auto; overflow-wrap: anywhere; }
+.aggregate-hero-figure span { color: var(--foreground); font: 600 18px/1 var(--font-sans); }
+.aggregate-hero-sub { margin: 0; color: var(--foreground); font: var(--text-lead); }
+.aggregate-hero-span { margin: 0; color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+
+/* 高光时刻: an index of short facts, each under its own accent tick */
+.aggregate-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 28px 24px; margin: 0; }
+.aggregate-highlight { display: flex; min-width: 0; flex-direction: column; }
+.aggregate-highlight dt { color: var(--muted-foreground); font: var(--text-kicker); letter-spacing: .16em; }
+.aggregate-highlight dd { min-width: 0; margin: 0; }
+.aggregate-highlight .aggregate-highlight-value { margin-top: 8px; color: var(--foreground); font: 650 20px/1.3 var(--font-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.aggregate-highlight .aggregate-highlight-detail { margin-top: 4px; color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+.aggregate-highlight-person { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.aggregate-highlight-person .ui-truncate { min-width: 0; flex: 0 1 auto; }
+.aggregate-highlight-avatar { display: grid; width: 24px; height: 24px; flex: 0 0 auto; place-items: center; overflow: hidden; border-radius: 6px; background: var(--muted); color: var(--primary-ink); font: 600 11px/1 var(--font-sans); }
+.aggregate-highlight-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* 聊天节奏 and 消息构成 figures */
+.aggregate-figures { display: grid; min-width: 0; gap: 40px; }
+.aggregate-direction { display: grid; min-width: 0; gap: 24px; }
+
+/* Rankings: hairline rows; the rank is a plain numeral (medals stay in the 年度报告 picker) */
+.aggregate-ranking { display: grid; margin: 0; padding: 0; list-style: none; }
+.aggregate-ranking-row { display: grid; width: 100%; grid-template-columns: 40px 36px minmax(0, 1fr) 120px 120px; align-items: center; gap: 12px; padding: 14px 4px; border-bottom: 1px solid var(--border); color: var(--foreground); transition: background-color var(--motion-fast) var(--ease-out); }
+.aggregate-ranking-row:not(:has(.aggregate-ranking-date)) { grid-template-columns: 40px 36px minmax(0, 1fr) 120px; }
+.aggregate-ranking-row:hover { background: color-mix(in srgb, var(--muted) 60%, transparent); }
+.aggregate-ranking-row[data-self='true'] { background: var(--primary-soft); }
+.aggregate-rank { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; color: var(--muted-foreground); font-size: var(--font-caption); font-weight: 600; font-variant-numeric: tabular-nums; }
+.aggregate-rank[data-medal] { color: var(--foreground); font-size: var(--font-body); font-weight: 700; }
+.aggregate-rank[data-medal='1'] { background: color-mix(in srgb, var(--chart-4) 28%, var(--card)); box-shadow: inset 0 0 0 1.5px var(--chart-4); }
+.aggregate-rank[data-medal='2'] { background: color-mix(in srgb, var(--chart-other) 28%, var(--card)); box-shadow: inset 0 0 0 1.5px var(--chart-other); }
+.aggregate-rank[data-medal='3'] { background: color-mix(in srgb, var(--chart-2) 22%, var(--card)); box-shadow: inset 0 0 0 1.5px var(--chart-2); }
+.aggregate-ranking-row .aggregate-rank { display: block; width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; color: var(--muted-foreground); font: 400 18px/1 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
+.aggregate-ranking-row .aggregate-rank[data-medal] { color: var(--accent-people); }
+.aggregate-avatar { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; overflow: hidden; border-radius: var(--radius-sm); background: var(--muted); color: var(--primary-ink); font-weight: 600; }
+.aggregate-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.aggregate-ranking-row .aggregate-avatar { width: 36px; height: 36px; }
+.aggregate-ranking-copy { display: grid; min-width: 0; gap: 6px; }
+.aggregate-ranking-copy > strong, .aggregate-ranking-name > strong { color: var(--foreground); font: 600 14px/1.4 var(--font-sans); }
+.aggregate-ranking-name { display: flex; min-width: 0; align-items: center; gap: 6px; }
+.aggregate-ranking-name > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aggregate-ranking-name > strong:empty { display: none; }
+.aggregate-ranking-copy small { color: var(--muted-foreground); font: 400 11px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
+.aggregate-self { flex: 0 0 auto; padding: 0 6px; border-radius: var(--radius-pill); background: var(--primary); color: var(--primary-foreground); font-size: 11px; font-style: normal; font-weight: 600; line-height: 18px; }
+.aggregate-split { display: block; height: 4px; overflow: hidden; border-radius: 2px; background: var(--muted); }
+.aggregate-split > span { display: block; height: 100%; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--accent-people-fill) 45%, var(--card)); }
+.aggregate-split > span > span, .aggregate-split[data-single='true'] > span { display: block; height: 100%; background: var(--primary); }
+.aggregate-ranking-count { display: grid; justify-items: end; gap: 2px; font-variant-numeric: tabular-nums; }
+.aggregate-ranking-count strong { color: var(--foreground); font: 650 16px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.aggregate-ranking-count small { color: var(--muted-foreground); font: 400 11px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
+.aggregate-ranking-date { display: grid; justify-items: end; gap: 4px; color: var(--foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aggregate-ranking-date small { color: var(--muted-foreground); font: var(--text-kicker); letter-spacing: .16em; }
+.aggregate-more { display: flex; width: fit-content; margin: 16px auto 0; }
+
+/* First-run skeleton: static blocks, no shimmer */
+.aggregate-skeleton { display: grid; gap: 16px; }
+.aggregate-skeleton-frame { display: grid; justify-items: start; gap: 12px; }
+.aggregate-skeleton-frame .analytics-section-head { width: 100%; margin-bottom: 12px; }
+.aggregate-skeleton-title { color: var(--muted-foreground); font: var(--text-section); }
+.aggregate-skeleton-block { display: block; border-radius: var(--radius-xs); background: var(--muted); }
+.aggregate-skeleton-block[data-size='hero'] { width: 40%; height: 40px; }
+.aggregate-skeleton-block[data-size='line'] { width: 25%; height: 16px; }
+.aggregate-skeleton-block[data-size='tile'] { width: 64px; height: 28px; }
+.aggregate-skeleton-strip { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 20px 24px; margin-top: 16px; padding: 20px 0 22px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+/* The 260px trend stacks under the count once the report column is narrow, whatever the
+   window: 群聊分析's rail leaves it too little room at common widths above 860px. */
+@container analytics-body (max-width: 540px) {
+  .aggregate-overview { grid-template-columns: minmax(0, 1fr); }
+  .aggregate-overview .aggregate-hero-spark { width: 100%; }
+  .aggregate-overview .aggregate-hero-spark svg { height: 48px; }
+}
+
+@media (max-width: 860px) {
+  .aggregate-toolbar { padding: 0 16px; }
+  .aggregate-toolbar-break { display: block; height: 0; flex: 1 0 100%; }
+  .aggregate-toolbar-status { margin-left: 0; }
+  .aggregate-toolbar-actions, .aggregate-toolbar-status + .aggregate-toolbar-actions { margin-left: auto; }
+  .aggregate-body { padding: 24px 16px 64px; }
+  .aggregate-hero-figure strong { font-size: 40px; }
+  .aggregate-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aggregate-ranking-row, .aggregate-ranking-row:not(:has(.aggregate-ranking-date)) { grid-template-columns: 40px 36px minmax(0, 1fr) 96px; }
+  .aggregate-ranking-date { display: none; }
+}
+
+@media (max-width: 600px) {
+  .aggregate-overview .aggregate-hero-spark { display: none; }
+}
+
+/* 我的足迹: the summary sentence and the rows that open a chat. */
+.footprint-lead { margin: 0 0 12px; color: var(--foreground); font-size: var(--font-body); }
+.footprint-lead strong { color: var(--primary-ink); font-variant-numeric: tabular-nums; }
+.footprint-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.footprint-list li { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
+.footprint-list li:last-child { border-bottom: 0; }
+.footprint-copy { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 2px; }
+.footprint-copy strong { color: var(--foreground); font-size: 13px; font-weight: 600; }
+.footprint-copy small { color: var(--muted-foreground); font-size: var(--font-caption); font-variant-numeric: tabular-nums; }
+.footprint-list .analytics-button { flex: 0 0 auto; }
+.footprint-subhead { margin: 16px 0 6px; color: var(--muted-foreground); font-size: var(--font-caption); font-weight: 600; }
+.footprint-progress { display: inline-flex; align-items: center; gap: 6px; }
+.footprint-mentions[data-stale='true'] { opacity: .55; }
+.footprint-mention-icon { display: inline-flex; width: 32px; height: 32px; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 50%; background: var(--primary-soft); color: var(--primary-ink); }
+.footprint-mention-icon[data-all='true'] { background: var(--muted); color: var(--muted-foreground); }
+
+/* 我的足迹 v2: day ranges in the bar, then a timeline of sessions and @-mentions grouped by day */
+.footprint-range { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.footprint-range .analytics-filter > button { display: inline-flex; align-items: center; gap: 4px; }
+.footprint-range-days { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted-foreground); font: var(--text-caption); }
+.footprint-range-step { display: inline-flex; gap: 2px; }
+.footprint-timeline { display: grid; min-width: 0; gap: 12px; }
+.footprint-timeline-tools { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.footprint-count { margin-left: 2px; color: var(--muted-foreground); font-weight: 500; }
+.footprint-search { display: inline-flex; min-width: 200px; max-width: 320px; flex: 1 1 220px; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--muted-foreground); }
+.footprint-search:focus-within { border-color: var(--primary-border); outline: 2px solid var(--ring); outline-offset: 1px; }
+.footprint-search input { min-width: 0; flex: 1 1 auto; border: 0; background: transparent; color: var(--foreground); font: 400 13px/1 var(--font-sans); outline: none; }
+.footprint-search input::-webkit-search-cancel-button { display: none; }
+.footprint-search-clear { display: inline-flex; padding: 2px; border: 0; border-radius: 50%; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.footprint-search-clear:hover { background: var(--muted); color: var(--foreground); }
+.footprint-export { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: auto; }
+.footprint-export small { color: var(--muted-foreground); font: var(--text-caption); }
+.footprint-empty { padding: 24px 0; text-align: center; }
+.footprint-days { display: grid; gap: 20px; margin: 0; padding: 0; list-style: none; }
+.footprint-day-head { position: sticky; top: calc(var(--aggregate-bar-height, 57px)); z-index: 1; display: flex; align-items: center; gap: 10px; padding: 6px 0; background: var(--card); }
+.footprint-day-head strong { color: var(--foreground); font: 600 13px/1.3 var(--font-sans); }
+.footprint-day-head small { color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+.footprint-day-head .analytics-button { min-height: 26px; margin-left: auto; padding: 0 8px; }
+.footprint-events { position: relative; display: grid; margin: 0; padding: 0; list-style: none; }
+/* The time axis: a hairline through the dots. */
+.footprint-events::before { position: absolute; top: 12px; bottom: 12px; left: 85px; width: 1px; background: var(--border); content: ''; }
+.footprint-event { position: relative; display: grid; min-width: 0; grid-template-columns: 72px 26px 32px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 8px 4px; border-radius: var(--radius-sm); }
+.footprint-event:hover { background: var(--muted); }
+.footprint-event .aggregate-avatar { width: 32px; height: 32px; }
+.footprint-event-time { color: var(--muted-foreground); font: 500 12px/1.3 var(--font-sans); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.footprint-event-dot { position: relative; z-index: 1; width: 9px; height: 9px; justify-self: center; border: 2px solid var(--card); border-radius: 50%; background: var(--accent-people); box-shadow: 0 0 0 1px var(--accent-people); }
+.footprint-event[data-opener='mine'] .footprint-event-dot { background: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.footprint-event[data-unanswered='true'] .footprint-event-dot { background: var(--warning); box-shadow: 0 0 0 1px var(--warning); }
+.footprint-event[data-kind='mention'] .footprint-event-dot { border-radius: 2px; background: var(--accent-time); box-shadow: 0 0 0 1px var(--accent-time); }
+.footprint-event .footprint-copy small.footprint-reply { color: var(--foreground); }
+.footprint-event[data-unanswered='true'] .footprint-reply { color: var(--warning); }
+.footprint-mention-avatar { position: relative; display: inline-flex; }
+.footprint-mention-avatar > svg { position: absolute; right: -3px; bottom: -3px; padding: 1px; border-radius: 50%; background: var(--accent-time); color: var(--primary-foreground); }
+.footprint-event[data-all='true'] .footprint-mention-avatar > svg { background: var(--muted-foreground); }
+.footprint-mention-text { display: -webkit-box; overflow: hidden; color: var(--foreground); font: 400 13px/1.5 var(--font-sans); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.footprint-mention-text[data-loading='true'] { color: var(--muted-foreground); }
+.footprint-mention-text mark { padding: 0 2px; border-radius: 3px; background: var(--primary-soft); color: var(--primary-ink); }
+.footprint-list-tools { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.footprint-content-search { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--border); }
+@container analytics-body (max-width: 620px) {
+  .footprint-events::before { display: none; }
+  .footprint-event { grid-template-columns: 32px minmax(0, 1fr) auto; grid-template-areas: 'avatar copy jump' 'avatar time jump'; }
+  .footprint-event-time { grid-area: time; text-align: left; }
+  .footprint-event-dot { display: none; }
+  .footprint-event > :is(.aggregate-avatar, .footprint-mention-avatar) { grid-area: avatar; }
+  .footprint-event > .footprint-copy { grid-area: copy; }
+  .footprint-event > .analytics-button { grid-area: jump; }
+}

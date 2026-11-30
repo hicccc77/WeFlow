@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package alpha.common.v1;
+
+message ProtocolVersion {
+  uint32 major = 1;
+  uint32 minor = 2;
+}
+
+message FieldViolation {
+  string field_path = 1;
+  string reason_code = 2;
+}
+
+message ValidationError {
+  repeated FieldViolation violations = 1;
+}
+
+message RetryInfo {
+  uint64 retry_after_ms = 1;
+}
+
+message PolicyError {
+  string required_feature = 1;
+  string required_scope = 2;
+  string decision_id = 3;
+}
+
+message ConflictError {
+  string resource_type = 1;
+  string resource_id = 2;
+  string current_state = 3;
+}
+
+message ErrorDetail {
+  oneof detail {
+    ValidationError validation = 1;
+    RetryInfo retry = 2;
+    PolicyError policy = 3;
+    ConflictError conflict = 4;
+  }
+}
+
+message AlphaError {
+  string code = 1;
+  string category = 2;
+  bool retryable = 3;
+  string user_message_key = 4;
+  string diagnostic_id = 5;
+  repeated ErrorDetail details = 6;
+}
+
+message ScalarValue {
+  oneof value {
+    int64 integer_value = 1;
+    string string_value = 2;
+    bool boolean_value = 3;
+    double decimal_value = 4;
+  }
+}
+
+message TraceContext {
+  bytes trace_id = 1;
+  bytes span_id = 2;
+}

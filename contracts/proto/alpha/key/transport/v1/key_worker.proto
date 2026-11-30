@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package alpha.key.transport.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/key/v1/key.proto";
+
+// Private inherited-stdio transport envelope. Business payloads remain the
+// generated messages from alpha/key/v1/key.proto; no secret bytes are present.
+message KeyWorkerCallRequest {
+  uint64 request_id = 1;
+
+  oneof call {
+    alpha.key.v1.StartKeyAcquisitionRequest start = 10;
+    alpha.key.v1.WatchKeyAcquisitionRequest watch = 11;
+    alpha.key.v1.CancelKeyAcquisitionRequest cancel = 12;
+    alpha.key.v1.ResolveImageKeyRequest resolve_image_key = 13;
+  }
+}
+
+message KeyWorkerCallResponse {
+  uint64 request_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+
+  oneof result {
+    alpha.key.v1.StartKeyAcquisitionResponse start = 10;
+    alpha.key.v1.KeyAcquisitionEvent event = 11;
+    alpha.key.v1.CancelKeyAcquisitionResponse cancel = 12;
+    WatchComplete watch_complete = 13;
+    alpha.key.v1.ResolveImageKeyResponse resolve_image_key = 14;
+  }
+}
+
+// Terminates one Watch response batch. A non-terminal acquisition can be
+// watched again with after_event_seq without holding a request open.
+message WatchComplete {
+  uint64 last_event_seq = 1;
+  bool terminal = 2;
+}

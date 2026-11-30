@@ -1,0 +1,56 @@
+/* SplitBar, BarList, SeriesColumns and TimelineRibbon. Same tokens as charts.css: the first
+   series is --series-first (我), the second --series-second (好友 / TA). No literal colours. */
+
+/* Two-sided split: shares and counts above, a thin pill track with nothing inside */
+.chart-split { display: grid; gap: 8px; }
+.chart-split-labels { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+.chart-split-labels > span { display: inline-flex; min-width: 0; align-items: center; gap: 6px; }
+.chart-split-name { color: var(--foreground); font-weight: 600; }
+.chart-split-labels strong { color: var(--foreground); font-size: 13px; font-weight: 650; }
+.chart-split-labels .chart-swatch { margin: 0; }
+.chart-split-track { display: flex; gap: 2px; height: 10px; overflow: hidden; border-radius: var(--radius-pill); }
+.chart-split-track[data-empty='true'] { background: var(--muted); }
+.chart-split-track > span { min-width: 4px; flex-basis: 0; }
+
+/* Labelled horizontal bars */
+.chart-bar-list { display: grid; gap: 8px; }
+.chart-bar-list-row { display: grid; grid-template-columns: minmax(56px, max-content) minmax(0, 1fr) minmax(72px, max-content); align-items: center; gap: 10px; }
+.chart-bar-list-label { overflow: hidden; color: var(--foreground); font-size: var(--font-caption); text-overflow: ellipsis; white-space: nowrap; }
+.chart-bar-list-track { display: block; height: 12px; overflow: hidden; border-radius: var(--radius-xs); background: var(--muted); }
+.chart-bar-list-fill { display: block; height: 100%; border-radius: var(--radius-xs); background: var(--chart-ink); }
+.chart-bar-list-value { color: var(--muted-foreground); font-size: var(--font-caption); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+/* Paired columns */
+.chart-series { display: grid; gap: 8px; }
+.chart-series-legend { justify-content: flex-start; gap: 6px; margin: 0; }
+.chart-series-plot { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: end; gap: var(--series-gap, 4px); height: 160px; padding-bottom: 2px; border-bottom: 1px solid var(--border); }
+.chart-series-group { display: grid; height: 100%; grid-template-rows: minmax(0, 1fr) 16px; gap: 4px; min-width: 0; border-radius: 4px; }
+.chart-series-group[data-active] { background: var(--muted); }
+.chart [data-hovering='true'] .chart-series-group:not([data-active]) { opacity: .45; }
+.chart-series-bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; min-height: 0; }
+.chart-series-bars > span { display: block; width: min(12px, 40%); border-radius: 2px 2px 0 0; }
+/* A label may be wider than its column: centred over it, kept inside the plot at both ends, never clipped. */
+.chart-series-group .chart-tick { display: flex; justify-content: center; overflow: visible; font-size: 10px; white-space: nowrap; pointer-events: none; }
+.chart-series-group .chart-tick[data-edge='start'] { justify-content: flex-start; }
+.chart-series-group .chart-tick[data-edge='end'] { justify-content: flex-end; }
+
+/* Timeline ribbon: month or year ticks, labelled runs of days, pinned single days */
+.chart-timeline-plot { display: grid; gap: 12px; }
+.chart-timeline-ticks { position: relative; height: 20px; border-bottom: 1px solid var(--border); }
+.chart-timeline-tick { position: absolute; bottom: 0; padding: 0 0 6px 4px; border-left: 1px solid var(--rule-strong); color: var(--muted-foreground); font: var(--text-tick); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The last tick at the very end of the axis hangs left of its rule, inside the ribbon. */
+.chart-timeline-tick[data-align='end'] { padding: 0 4px 6px 0; border-right: 1px solid var(--rule-strong); border-left: 0; transform: translateX(-100%); }
+.chart-timeline-lane { --lane-size: 10px; position: relative; height: calc(24px + var(--lane-size)); }
+.chart-timeline-lane[data-lane='secondary'] { --lane-size: 6px; }
+.chart-timeline-lane::before { content: ''; position: absolute; right: 0; bottom: calc(var(--lane-size) / 2); left: 0; height: 1px; background: var(--rule-strong); }
+.chart-timeline-item { position: absolute; top: 0; bottom: 0; left: min(var(--timeline-left), calc(100% - 6px)); width: var(--timeline-width); min-width: 6px; }
+.chart-timeline-label { position: absolute; top: 0; left: 0; color: var(--foreground); font: var(--text-caption); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart-timeline-item[data-align='end'] .chart-timeline-label { right: 0; left: auto; }
+.chart-timeline-span { position: absolute; right: 0; bottom: 0; left: 0; height: var(--lane-size); border-radius: var(--radius-pill); background: var(--span-ink, var(--chart-ink)); }
+.chart-timeline-span[data-accent='quantity'], .chart-timeline-pin[data-accent='quantity'] { --span-ink: var(--primary); }
+.chart-timeline-span[data-accent='time'], .chart-timeline-pin[data-accent='time'] { --span-ink: var(--accent-time-fill); }
+.chart-timeline-span[data-accent='people'], .chart-timeline-pin[data-accent='people'] { --span-ink: var(--accent-people-fill); }
+.chart-timeline-pins { position: relative; height: 20px; }
+.chart-timeline-pin { position: absolute; top: 0; display: inline-flex; align-items: center; gap: 6px; transform: translateX(-4px); color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chart-timeline-pin[data-align='end'] { flex-direction: row-reverse; transform: translateX(calc(-100% + 4px)); }
+.chart-timeline-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--span-ink, var(--chart-ink)); }

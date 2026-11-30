@@ -1,0 +1,8 @@
+/* 账号与数据库. Tokens only. */
+.account-hero { min-height: 84px; padding-block: 18px; }
+.account-hero-name { min-width: 0; overflow: hidden; color: var(--foreground); font: 650 16px/1.4 var(--font-sans); text-overflow: ellipsis; white-space: nowrap; }
+.account-hero .st-row-desc { font-size: 12px; }
+
+/* 查看与复制密钥: a masked value per key, shown or copied on request. */
+.data-key-value { display: block; min-height: 20px; color: var(--muted-foreground); font: 400 12.5px/1.6 "Cascadia Code", Consolas, monospace; letter-spacing: .02em; overflow-wrap: anywhere; user-select: text; }
+.data-key-value[data-shown='true'] { color: var(--foreground); user-select: all; }

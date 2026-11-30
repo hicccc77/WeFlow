@@ -1,0 +1,14 @@
+body { overflow: auto; }
+.review { max-width: 1180px; margin: 0 auto; padding: 24px; }
+.review > header h1 { margin: 0; font-size: 22px; }
+.review > header p { color: var(--muted-foreground); }
+.review-controls.agent-page { display: block; width: 40px; height: 44px; min-height: 0; margin-left: auto; background: transparent; }
+.review-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.review-card { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.review-card h2 { margin: 0 0 16px; font-size: 15px; }
+.review-card :is(.pm-run,.pm-step,.voice-runtime,.annual-report-option,.contact-announcement,.export-table) { min-height: 48px; margin: 8px 0; padding: 12px; border: 1px solid var(--border); background: var(--muted); }
+.review-card .moment-media-tile { display: grid; place-items: center; width: 100%; height: 100px; margin: 12px 0; }
+.review-card :is(.moments-friend-row,.contact-group-tile,.theme-option,.voice-model-option) { position: static; display: block; width: 100%; padding: 12px; background: var(--primary-soft); color: var(--foreground); }
+.review-card .st-list > li { justify-content: space-between; padding: 10px; }
+.review .ui-drawer { position: fixed; inset: var(--titlebar-height) 0 0 auto; z-index: 200; }
+@media(max-width:720px) { .review { padding: 16px; } .review-grid { grid-template-columns: minmax(0,1fr); } }

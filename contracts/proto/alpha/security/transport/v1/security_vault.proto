@@ -1,0 +1,126 @@
+syntax = "proto3";
+
+package alpha.security.transport.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/security/v1/security.proto";
+
+// Private inherited-stdio envelope between a key worker and Native Host.
+// Secret bytes are accepted only in the bounded seal request and never occur
+// in a response or any worker business event.
+message SecretVaultSealRequest {
+  uint64 request_id = 1;
+  alpha.security.v1.SecretIngestTicket ticket = 2;
+  bytes secret = 3;
+}
+
+message SecretVaultSealResponse {
+  uint64 request_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+  alpha.security.v1.SecretRef secret_ref = 3;
+}
+
+// Raw fields below exist only on the inherited-stdio SecurityVault channel.
+// They are absent from Engine, Renderer, Run/Event and public API contracts.
+message MessageSessionMaterial {
+  bytes biz_key = 1;          // 16 bytes
+  bytes cookie_a = 2;         // 4 bytes
+  bytes cookie_b = 3;         // 4 bytes
+  bytes session_constant = 4; // 7 bytes
+  bytes image_sender = 5;      // optional UTF-8; paired with image_base_request
+  bytes image_base_request = 6; // optional bounded provider protobuf
+  string envelope = 7;
+  bytes gcm_key = 8;
+  bytes tail_template = 9;
+  bytes gcm_deckey_candidates = 10;
+  bytes mmpkg_version = 11;
+  bytes protocol_base_request = 12; // authenticated same-account request; private channel only
+}
+
+message OfficialAccountMaterial {
+  bytes session_key = 1;          // 16 bytes
+  bytes head_prefix = 2;          // 28 bytes
+  bytes head_tail = 3;            // 17 or 18 bytes
+  bytes request_template = 4;     // bounded captured protobuf template
+  bytes caasd = 5;                // bounded session token
+  bytes prk = 6;                  // 32 bytes
+  bytes client_hello_template = 7;
+}
+
+message MaterialPayload {
+  oneof payload {
+    MessageSessionMaterial message_session = 1;
+    OfficialAccountMaterial official_account = 2;
+  }
+}
+
+message SealMaterialBundleRequest {
+  alpha.security.v1.MaterialIngestTicket ticket = 1;
+  MaterialPayload material = 2;
+}
+
+message SealMaterialBundleResponse {
+  alpha.security.v1.MaterialBundleDescriptor bundle = 1;
+}
+
+message OpenMaterialLeaseRequest {
+  alpha.security.v1.MaterialDeliveryTicket ticket = 1;
+  string audience = 2;
+}
+
+message OpenMaterialLeaseResponse {
+  string lease_id = 1;
+  alpha.security.v1.MaterialBundleDescriptor bundle = 2;
+  int64 expires_at_unix_ms = 3;
+}
+
+message TakeMaterialLeaseRequest {
+  string lease_id = 1;
+  string audience = 2;
+}
+
+message TakeMaterialLeaseResponse {
+  MaterialPayload material = 1;
+}
+
+message CloseMaterialLeaseRequest {
+  string lease_id = 1;
+  string audience = 2;
+}
+
+message CloseMaterialLeaseResponse {}
+
+message MaterialVaultCallRequest {
+  uint64 request_id = 1;
+  oneof call {
+    SealMaterialBundleRequest seal_bundle = 10;
+    OpenMaterialLeaseRequest open_lease = 11;
+    TakeMaterialLeaseRequest take_lease = 12;
+    CloseMaterialLeaseRequest close_lease = 13;
+    IssueMaterialIngestTicketRequest issue_ingest_ticket = 14;
+  }
+}
+
+message IssueMaterialIngestTicketRequest {
+  string account_id = 1;
+  bytes target_binary_fingerprint = 2;
+  string material_kind = 3;
+  uint32 ttl_seconds = 4;
+  string bundle_id = 5;
+}
+
+message MaterialVaultCallResponse {
+  uint64 request_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+  oneof result {
+    SealMaterialBundleResponse seal_bundle = 10;
+    OpenMaterialLeaseResponse open_lease = 11;
+    TakeMaterialLeaseResponse take_lease = 12;
+    CloseMaterialLeaseResponse close_lease = 13;
+    IssueMaterialIngestTicketResponse issue_ingest_ticket = 14;
+  }
+}
+
+message IssueMaterialIngestTicketResponse {
+  alpha.security.v1.MaterialIngestTicket ticket = 1;
+}

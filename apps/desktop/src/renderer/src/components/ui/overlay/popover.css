@@ -1,0 +1,11 @@
+/* Floating panels anchored to a field (date pickers, suggestion lists): the glass of Select's menu. Tokens only. */
+.ui-popover { position: fixed; z-index: var(--z-popover); display: flex; min-width: 0; flex-direction: column; padding: 8px; overflow: auto;
+  border: 1px solid var(--glass-border); border-radius: var(--radius-md); background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: var(--shadow-overlay); color: var(--foreground); font: 400 13px/1.4 var(--font-sans); overscroll-behavior: contain; scrollbar-width: thin;
+  transform-origin: var(--ui-origin-x, 50%) var(--ui-origin-y, 0%); --ui-enter-y: -4px; }
+.ui-popover[data-side='top'] { --ui-enter-y: 4px; }
+.ui-popover[data-state='measuring'] { visibility: hidden; }
+.ui-popover[data-state='open'] { animation: ui-pop-in var(--motion-pop) var(--ease-out) both; }
+.ui-popover[data-state='closing'] { animation: ui-pop-out var(--motion-fast) var(--ease-in) both; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ui-popover[data-state='open'], .ui-popover[data-state='closing'] { animation: none; } }

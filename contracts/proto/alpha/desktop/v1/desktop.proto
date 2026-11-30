@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package alpha.desktop.v1;
+
+import "alpha/common/v1/common.proto";
+
+// Renderer-facing system operations. Engine and Agent methods are exposed to
+// the generated bridge from their own service descriptors rather than copied.
+service DesktopSystem {
+  rpc GetDesktopInfo(GetDesktopInfoRequest) returns (GetDesktopInfoResponse);
+  rpc PickExportDestination(PickExportDestinationRequest) returns (PickExportDestinationResponse);
+  rpc OpenArtifact(OpenArtifactRequest) returns (OpenArtifactResponse);
+  rpc OpenExternalUri(OpenExternalUriRequest) returns (OpenExternalUriResponse);
+}
+
+message GetDesktopInfoRequest {}
+
+message GetDesktopInfoResponse {
+  string app_version = 1;
+  string build_id = 2;
+  alpha.common.v1.ProtocolVersion facade_protocol = 3;
+  repeated uint32 allowed_method_ids = 4;
+}
+
+message PickExportDestinationRequest {
+  string suggested_name = 1;
+}
+
+message PickExportDestinationResponse {
+  bool canceled = 1;
+  string destination_id = 2;
+  string display_path = 3;
+}
+
+message OpenArtifactRequest {
+  string artifact_id = 1;
+}
+
+message OpenArtifactResponse {
+  bool opened = 1;
+}
+
+message OpenExternalUriRequest {
+  string uri = 1;
+}
+
+message OpenExternalUriResponse {
+  bool opened = 1;
+}

@@ -1,0 +1,137 @@
+syntax = "proto3";
+
+package alpha.key.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/security/v1/security.proto";
+
+service KeyAcquisitionWorker {
+  rpc Start(StartKeyAcquisitionRequest) returns (StartKeyAcquisitionResponse);
+  rpc Watch(WatchKeyAcquisitionRequest) returns (stream KeyAcquisitionEvent);
+  rpc Cancel(CancelKeyAcquisitionRequest) returns (CancelKeyAcquisitionResponse);
+}
+
+enum KeyAcquisitionMode {
+  KEY_ACQUISITION_MODE_UNSPECIFIED = 0;
+  KEY_ACQUISITION_MODE_AUTO = 1;
+  KEY_ACQUISITION_MODE_MEMORY_SCAN = 2;
+  KEY_ACQUISITION_MODE_RUNTIME_CAPTURE = 3;
+}
+
+message WechatTarget {
+  uint32 process_id = 1;
+  bytes binary_fingerprint = 2;
+  string version_label = 3;
+  string account_id = 4;
+}
+
+message StartKeyAcquisitionRequest {
+  string job_id = 1;
+  WechatTarget target = 2;
+  string source_location_id = 3;
+  KeyAcquisitionMode mode = 4;
+  alpha.security.v1.SecretRef internal_database_key = 5;
+  alpha.security.v1.SecretIngestTicket ingest_ticket = 6;
+  uint32 timeout_seconds = 7;
+  // Exact Native Vault owner derived from account_id + database_identity.
+  string binding_owner_ref = 8;
+}
+
+message StartKeyAcquisitionResponse {
+  string acquisition_id = 1;
+}
+
+message WatchKeyAcquisitionRequest {
+  string acquisition_id = 1;
+  uint64 after_event_seq = 2;
+}
+
+enum KeyAcquisitionPhase {
+  KEY_ACQUISITION_PHASE_UNSPECIFIED = 0;
+  KEY_ACQUISITION_PHASE_DISCOVERING = 1;
+  KEY_ACQUISITION_PHASE_SCANNING = 2;
+  KEY_ACQUISITION_PHASE_CAPTURING = 3;
+  KEY_ACQUISITION_PHASE_VERIFYING = 4;
+  KEY_ACQUISITION_PHASE_SEALING = 5;
+  KEY_ACQUISITION_PHASE_COMPLETED = 6;
+}
+
+message KeyProgress {
+  KeyAcquisitionPhase phase = 1;
+  uint32 completed_steps = 2;
+  uint32 total_steps = 3;
+  string message_key = 4;
+}
+
+message KeyCandidateEvidence {
+  string provider = 1;
+  string locator_kind = 2;
+  bytes target_fingerprint = 3;
+  bool database_probe_succeeded = 4;
+}
+
+message KeyAcquisitionCompleted {
+  alpha.security.v1.SecretRef database_key = 1;
+  KeyCandidateEvidence evidence = 2;
+}
+
+message KeyAcquisitionFailed {
+  alpha.common.v1.AlphaError error = 1;
+}
+
+message KeyAcquisitionEvent {
+  string acquisition_id = 1;
+  uint64 event_seq = 2;
+  uint64 created_at_unix_ms = 3;
+  oneof event {
+    KeyProgress progress = 10;
+    KeyCandidateEvidence candidate_verified = 11;
+    KeyAcquisitionCompleted completed = 12;
+    KeyAcquisitionFailed failed = 13;
+  }
+}
+
+message CancelKeyAcquisitionRequest {
+  string acquisition_id = 1;
+  string reason_code = 2;
+}
+
+message CancelKeyAcquisitionResponse {
+  bool cancellation_requested = 1;
+}
+
+enum ImageKeyAcquisitionMode {
+  IMAGE_KEY_ACQUISITION_MODE_UNSPECIFIED = 0;
+  IMAGE_KEY_ACQUISITION_MODE_AUTO = 1;
+  IMAGE_KEY_ACQUISITION_MODE_MANUAL = 2;
+  // User-triggered scan of the running WeChat process, used after AUTO's
+  // kvcomm derivation misses. Only platforms with a process scanner honor it.
+  IMAGE_KEY_ACQUISITION_MODE_MEMORY = 3;
+}
+
+// Private Engine->Key Worker request. Manual key bytes are consumed and
+// zeroized by the worker; responses contain only a Native Vault reference.
+message ResolveImageKeyRequest {
+  string account_id = 1;
+  string account_path = 2;
+  string wxid = 3;
+  ImageKeyAcquisitionMode mode = 4;
+  uint32 xor_key = 5;
+  bytes aes_key = 6;
+  alpha.security.v1.SecretIngestTicket ingest_ticket = 7;
+  uint32 timeout_seconds = 8;
+}
+
+message ImageKeyCandidateEvidence {
+  string provider = 1;
+  bool dat_magic_verified = 2;
+  string verification = 3;
+  uint32 templates_checked = 4;
+  uint32 matching_templates = 5;
+  bytes evidence_digest = 6;
+}
+
+message ResolveImageKeyResponse {
+  alpha.security.v1.SecretRef image_key = 1;
+  ImageKeyCandidateEvidence evidence = 2;
+}

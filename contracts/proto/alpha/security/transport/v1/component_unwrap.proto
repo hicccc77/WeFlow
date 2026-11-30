@@ -1,0 +1,121 @@
+syntax = "proto3";
+
+package alpha.security.transport.v1;
+
+import "alpha/common/v1/common.proto";
+
+// Private component-broker -> Native Host inherited-stdio protocol. Public
+// metadata may cross this boundary; wrapped and unwrapped key material never
+// appears in Engine, Renderer, Run/Event, HTTP, or MCP contracts.
+
+enum ComponentUnwrapState {
+  COMPONENT_UNWRAP_STATE_UNSPECIFIED = 0;
+  COMPONENT_UNWRAP_STATE_READY = 1;
+  COMPONENT_UNWRAP_STATE_NOT_PROVISIONED = 2;
+  COMPONENT_UNWRAP_STATE_UNSUPPORTED_PLATFORM = 3;
+  COMPONENT_UNWRAP_STATE_UNSUPPORTED_ARCHITECTURE = 4;
+  COMPONENT_UNWRAP_STATE_PROVIDER_UNAVAILABLE = 5;
+  COMPONENT_UNWRAP_STATE_KEY_INVALID = 6;
+}
+
+enum ComponentKeyProtection {
+  COMPONENT_KEY_PROTECTION_UNSPECIFIED = 0;
+  COMPONENT_KEY_PROTECTION_OS_PROTECTED_SOFTWARE = 1;
+  COMPONENT_KEY_PROTECTION_PASSPORT_HARDWARE = 2;
+  // macOS: a software key in an owner-only file in the Native Vault directory.
+  COMPONENT_KEY_PROTECTION_OWNER_FILE_SOFTWARE = 3;
+}
+
+// Selected only after the signed artifact manifest has been verified. Native
+// treats this as an expectation, never as a hint inferred from decrypted bytes.
+enum ComponentKeyBundlePolicy {
+  COMPONENT_KEY_BUNDLE_POLICY_UNSPECIFIED = 0;
+  COMPONENT_KEY_BUNDLE_POLICY_ARTIFACT_ONLY = 1; // ALPKEY01 v1 flags=1, 44 bytes
+  COMPONENT_KEY_BUNDLE_POLICY_ARTIFACT_AND_VEILFORGE_RUNTIME = 2; // flags=3, 76 bytes
+  COMPONENT_KEY_BUNDLE_POLICY_ARTIFACT_AND_MODULE_RUNTIME = 3; // ALPKEY02 v2 flags=5, 76 bytes
+  COMPONENT_KEY_BUNDLE_POLICY_ARTIFACT_AND_BOTH_RUNTIMES = 4; // ALPKEY02 v2 flags=7, 108 bytes
+}
+
+message ComponentUnwrapStatusRequest {}
+
+message ComponentUnwrapStatusResponse {
+  ComponentUnwrapState state = 1;
+  string provider = 2;
+  string algorithm = 3;
+  uint32 key_bits = 4;
+  string key_purpose = 5;
+  uint64 key_epoch = 6;
+  ComponentKeyProtection protection = 7;
+}
+
+// Creates the dedicated non-exportable key when it is not provisioned and
+// otherwise returns the existing public half. No private key material exists
+// in this response.
+message ProvisionComponentUnwrapKeyRequest {}
+
+message ProvisionComponentUnwrapKeyResponse {
+  string key_id = 1;
+  string algorithm = 2;
+  uint32 key_bits = 3;
+  string key_purpose = 4;
+  uint64 key_epoch = 5;
+  string provider = 6;
+  ComponentKeyProtection protection = 7;
+  bytes public_key_spki_der = 8;
+  bytes public_key_sha256 = 9;
+}
+
+message UnwrapComponentKeyBundleRequest {
+  string unwrap_key_id = 1;
+  uint64 key_epoch = 2;
+  // Exact JCS bytes of the signed delivery envelope context with
+  // oaep_label_sha256/hpke_enc/wrapped_key_bundle omitted.
+  bytes canonical_envelope_context = 3;
+  bytes wrapped_key_bundle = 4;
+  ComponentKeyBundlePolicy expected_policy = 5;
+}
+
+// ALPKEY01 v1 production bundles are split inside Native Host. These are the
+// only plaintext-bearing response fields and are zeroized immediately after
+// the encoded frame is written.
+message UnwrapComponentKeyBundleResponse {
+  bytes artifact_cek = 1;             // exactly 32 bytes
+  bytes veilforge_runtime_key = 2;    // 32 bytes only for the dual-key policy
+  bytes module_runtime_key = 3;       // 32 bytes only for a module-runtime policy
+}
+
+// Dedicated response-key operation. This opcode is intentionally disjoint
+// from ALPKEY01 bundle unwrap: callers provide the exact canonical JCS key
+// context and Native recomputes the fixed activation-response OAEP label.
+message UnwrapActivationResponseKeyRequest {
+  string unwrap_key_id = 1;
+  uint64 key_epoch = 2;
+  bytes canonical_key_context = 3;
+  bytes wrapped_response_key = 4; // exactly 384 bytes for RSA-3072
+  bytes oaep_label_sha256 = 5;    // exactly 32 bytes and must match Native
+}
+
+message UnwrapActivationResponseKeyResponse {
+  bytes response_cek = 1; // exactly 32 bytes
+}
+
+message ComponentUnwrapCallRequest {
+  uint64 request_id = 1;
+  oneof call {
+    ComponentUnwrapStatusRequest status = 10;
+    ProvisionComponentUnwrapKeyRequest provision = 11;
+    UnwrapComponentKeyBundleRequest unwrap = 12;
+    UnwrapActivationResponseKeyRequest unwrap_activation_response = 13;
+  }
+}
+
+message ComponentUnwrapCallResponse {
+  uint64 request_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+  oneof result {
+    ComponentUnwrapStatusResponse status = 10;
+    ProvisionComponentUnwrapKeyResponse provision = 11;
+    UnwrapComponentKeyBundleResponse unwrap = 12;
+    UnwrapActivationResponseKeyResponse unwrap_activation_response = 13;
+  }
+}

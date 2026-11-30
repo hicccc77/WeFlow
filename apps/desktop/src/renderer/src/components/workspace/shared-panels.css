@@ -1,0 +1,20 @@
+/* Settings cards shared by settings, chat tools and the agent panel. */
+.application-lock-settings { margin: 10px 0 14px; padding: 12px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; border-top: 1px solid var(--border); }
+.application-lock-settings-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.application-lock-settings-heading > span { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.application-lock-settings-heading b { color: var(--foreground); font-size: 12px; }
+.application-lock-settings-heading small { color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
+.application-lock-settings-heading em { flex: 0 0 auto; padding: 3px 6px; border: 1px solid var(--primary-border); border-radius: 999px; color: var(--primary-ink); font-size: 12px; font-style: normal; }
+.application-lock-settings-states { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-top: 11px; }
+.application-lock-settings-states span { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 4px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted-foreground); font-size: 12px; text-align: center; }
+.application-lock-settings-states span b { color: var(--muted-foreground); font-size: 12px; }
+.application-lock-settings-states span.active { border-color: var(--primary-border); color: var(--primary-ink); }
+.application-lock-settings-states span.active b { color: var(--foreground); }
+.application-lock-settings > p { margin: 9px 0 0; color: var(--muted-foreground); font-size: 12px; line-height: 1.5; }
+.application-lock-settings > p.application-lock-settings-error { color: var(--destructive); }
+.application-lock-settings-actions { display: flex; gap: 7px; margin-top: 10px; }
+.application-lock-settings-actions button { min-height: 30px; padding: 0 10px; border: 1px solid var(--primary-border); border-radius: 8px; background: var(--primary-soft); color: var(--foreground); font-size: 12px; cursor: pointer; }
+.application-lock-settings-actions button:disabled { cursor: not-allowed; opacity: .45; }
+.native-asr-preference { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--primary-ink); font-size: 12px; cursor: pointer; }
+.native-asr-preference input { accent-color: var(--primary); }
+

@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package alpha.message.transport.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/message/v1/message.proto";
+
+// Private inherited-stdio envelope for a long-lived/supervised Message Host.
+// The envelope carries typed requests only; no secret material is defined here.
+message MessageHostCallRequest {
+  uint64 request_id = 1;
+
+  oneof call {
+    MessageHelloRequest hello = 10;
+    alpha.message.v1.StartLoginCaptureRequest start_capture = 11;
+    alpha.message.v1.WatchLoginCaptureRequest watch_capture = 12;
+    alpha.message.v1.ReportLoginActivityRequest report_activity = 13;
+    alpha.message.v1.CancelLoginCaptureRequest cancel_capture = 14;
+    alpha.message.v1.OpenSendSessionRequest open_session = 15;
+    alpha.message.v1.CloseSendSessionRequest close_session = 16;
+    alpha.message.v1.SendMessageRequest submit_send = 17;
+    alpha.message.v1.WatchSendRequest watch_send = 18;
+    alpha.message.v1.CancelSendRequest cancel_send = 19;
+    StageImageArtifactChunkRequest stage_image_artifact = 20;
+  }
+}
+
+message MessageHostCallResponse {
+  uint64 request_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+
+  oneof result {
+    MessageHelloResponse hello = 10;
+    alpha.message.v1.StartLoginCaptureResponse start_capture = 11;
+    alpha.message.v1.LoginCaptureEvent capture_event = 12;
+    CaptureWatchComplete capture_watch_complete = 13;
+    alpha.message.v1.ReportLoginActivityResponse report_activity = 14;
+    alpha.message.v1.CancelLoginCaptureResponse cancel_capture = 15;
+    alpha.message.v1.OpenSendSessionResponse open_session = 16;
+    alpha.message.v1.CloseSendSessionResponse close_session = 17;
+    alpha.message.v1.SendMessageResponse submit_send = 18;
+    alpha.message.v1.SendEvent send_event = 19;
+    SendWatchComplete send_watch_complete = 20;
+    alpha.message.v1.CancelSendResponse cancel_send = 21;
+    StageImageArtifactChunkResponse stage_image_artifact = 22;
+  }
+}
+
+message MessageHelloRequest {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string engine_build_id = 3;
+  bytes nonce = 4;
+}
+
+message MessageHelloResponse {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string host_build_id = 3;
+  string session_id = 4;
+  repeated string capabilities = 5;
+  bytes nonce = 6;
+}
+
+message CaptureWatchComplete {
+  uint64 last_event_seq = 1;
+  bool terminal = 2;
+}
+
+message SendWatchComplete {
+  uint64 last_event_seq = 1;
+  bool terminal = 2;
+}
+
+// Engine is the sole filesystem owner. It resolves one committed ArtifactStore
+// object, then transfers bounded chunks over this inherited private pipe. No
+// path is representable and raw bytes never enter the public Message API.
+message StageImageArtifactChunkRequest {
+  string run_id = 1;
+  string session_id = 2;
+  string object_ref = 3;
+  string media_type = 4;
+  bytes raw_sha256 = 5;
+  uint64 size_bytes = 6;
+  uint64 offset = 7;
+  bytes data = 8;
+  bool finalize = 9;
+}
+
+message StageImageArtifactChunkResponse {
+  string object_ref = 1;
+  uint64 received_bytes = 2;
+  bool complete = 3;
+}

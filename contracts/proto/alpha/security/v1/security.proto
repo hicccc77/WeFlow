@@ -1,0 +1,157 @@
+syntax = "proto3";
+
+package alpha.security.v1;
+
+import "alpha/common/v1/common.proto";
+
+enum SignatureAlgorithm {
+  SIGNATURE_ALGORITHM_UNSPECIFIED = 0;
+  SIGNATURE_ALGORITHM_ED25519 = 1;
+  SIGNATURE_ALGORITHM_ECDSA_P256_SHA256 = 2;
+}
+
+enum ApplicationLockAvailability {
+  APPLICATION_LOCK_AVAILABILITY_UNSPECIFIED = 0;
+  APPLICATION_LOCK_AVAILABILITY_UNSUPPORTED_PLATFORM = 1;
+  APPLICATION_LOCK_AVAILABILITY_PROVIDER_UNAVAILABLE = 2;
+  APPLICATION_LOCK_AVAILABILITY_NOT_PROVISIONED = 3;
+  APPLICATION_LOCK_AVAILABILITY_READY = 4;
+  APPLICATION_LOCK_AVAILABILITY_INCONSISTENT = 5;
+}
+
+enum ApplicationLockHardwareProtection {
+  APPLICATION_LOCK_HARDWARE_PROTECTION_UNSPECIFIED = 0;
+  APPLICATION_LOCK_HARDWARE_PROTECTION_SOFTWARE_BACKED = 1;
+  APPLICATION_LOCK_HARDWARE_PROTECTION_HARDWARE_BACKED = 2;
+}
+
+// This projection contains state only. Unlock material, key names, filesystem
+// paths and protected configuration never cross the Engine/Desktop boundary.
+message ApplicationLockStatus {
+  bool detected = 1;
+  bool usable = 2;
+  bool enabled = 3;
+  bool verified = 4;
+  bool locked = 5;
+  ApplicationLockAvailability availability = 6;
+  ApplicationLockHardwareProtection hardware_protection = 7;
+  string provider = 8;
+  string error_code = 9;
+  // Credentials. The fields above keep describing Windows Hello; the
+  // password credential works on every platform. Either configured
+  // credential unlocks.
+  bool hello_configured = 10;
+  // Hello is ready, or could be added now (provider present, nothing set).
+  bool hello_available = 11;
+  bool password_configured = 12;
+  // Remaining wait before another password attempt is admitted (0 = none);
+  // the count of consecutive failures that caused it.
+  uint64 password_retry_after_ms = 13;
+  uint32 password_failed_attempts = 14;
+}
+
+message SecretRef {
+  string id = 1;
+  string kind = 2;
+  uint32 version = 3;
+}
+
+message DeviceProofPayload {
+  string installation_id = 1;
+  string request_method = 2;
+  string request_target = 3;
+  bytes body_sha256 = 4;
+  bytes request_nonce = 5;
+  int64 signed_at_unix_ms = 6;
+  string challenge_id = 7;
+}
+
+message DeviceProof {
+  DeviceProofPayload payload = 1;
+  SignatureAlgorithm algorithm = 2;
+  bytes signature = 3;
+}
+
+message FeatureGrant {
+  string feature_code = 1;
+  alpha.common.v1.ScalarValue limit = 2;
+  int64 valid_until_unix_ms = 3;
+}
+
+message EntitlementSnapshot {
+  string product_id = 1;
+  string installation_id = 2;
+  repeated FeatureGrant grants = 3;
+  uint64 lease_sequence = 4;
+  uint32 policy_version = 5;
+  bytes grant_digest = 6;
+  int64 valid_until_unix_ms = 7;
+  bool in_offline_grace = 8;
+}
+
+message SignedLease {
+  string compact_jws = 1;
+  EntitlementSnapshot projection = 2;
+}
+
+message OperationPermitClaims {
+  string permit_id = 1;
+  string run_id = 2;
+  string installation_id = 3;
+  string required_feature = 4;
+  bytes operation_digest = 5;
+  string resource_ref = 6;
+  uint64 sequence = 7;
+  int64 issued_at_unix_ms = 8;
+  int64 expires_at_unix_ms = 9;
+  bytes nonce = 10;
+}
+
+message OperationPermit {
+  OperationPermitClaims claims = 1;
+  bytes native_session_mac = 2;
+}
+
+message MaterialBundleDescriptor {
+  string bundle_id = 1;
+  string account_id = 2;
+  bytes wechat_binary_fingerprint = 3;
+  uint32 bundle_version = 4;
+  uint64 captured_at_unix_ms = 5;
+  uint64 verified_at_unix_ms = 6;
+  repeated string capabilities = 7;
+}
+
+message MaterialDeliveryTicket {
+  string ticket_id = 1;
+  MaterialBundleDescriptor bundle = 2;
+  OperationPermit permit = 3;
+  int64 expires_at_unix_ms = 4;
+  bytes native_session_mac = 5;
+  // The ticket is valid for exactly one private Host adapter.  Values are
+  // frozen by the Native issuer (`message-host` or `biz-host`) and covered by
+  // native_session_mac.
+  string audience = 6;
+  string target_session_id = 7;
+}
+
+message MaterialIngestTicket {
+  string ticket_id = 1;
+  string account_id = 2;
+  bytes target_binary_fingerprint = 3;
+  int64 expires_at_unix_ms = 4;
+  bytes native_session_mac = 5;
+  // Native chooses both fields.  Capture workers cannot redirect a ticket to
+  // another bundle or reinterpret message material as official-account
+  // material.
+  string bundle_id = 6;
+  string material_kind = 7;
+}
+
+message SecretIngestTicket {
+  string ticket_id = 1;
+  string secret_kind = 2;
+  string owner_ref = 3;
+  int64 expires_at_unix_ms = 4;
+  bytes native_session_mac = 5;
+}

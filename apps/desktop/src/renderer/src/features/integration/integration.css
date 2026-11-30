@@ -1,0 +1,36 @@
+.integration-page { flex: 1; min-height: 0; overflow: auto; padding: 32px clamp(20px, 4vw, 56px); color: var(--foreground); }
+.integration-page h1 { display: flex; align-items: center; gap: 12px; font-size: 24px; margin: 0 0 8px; }
+.integration-page h2 { font-size: 17px; margin: 0; }
+.integration-page h3 { font-size: 15px; margin: 0 0 6px; }
+.integration-page p { line-height: 1.65; margin: 5px 0; }
+.integration-heading, .integration-section-title, .integration-service, .integration-application, .integration-task, .integration-capability { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
+.integration-heading { margin-bottom: 24px; }
+.integration-heading p, .integration-muted, .integration-application p, .integration-task p { color: var(--muted-foreground); font-size: 13px; }
+.integration-section-title { margin: 26px 0 12px; }
+.integration-card { border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin: 12px 0; background: var(--background); }
+.integration-service > div, .integration-application > div, .integration-task > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.integration-page button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; border: 1px solid var(--border); background: var(--background); color: var(--foreground); border-radius: 7px; min-height: 34px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.integration-page button:hover:not(:disabled) { background: var(--muted); }
+.integration-page button:disabled { opacity: .45; cursor: default; }
+.integration-page .integration-primary { background: var(--foreground); color: var(--background); }
+.integration-page .integration-primary:hover:not(:disabled) { opacity: .85; background: var(--foreground); }
+.integration-page label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+.integration-page input, .integration-page textarea, .integration-page select { border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; background: var(--background); color: var(--foreground); font: inherit; min-width: 0; }
+.integration-page input[type=number] { width: 100px; }
+.integration-page input[type=checkbox] { accent-color: var(--foreground); }
+.integration-page :focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
+.integration-form { display: grid; gap: 16px; }
+.integration-form .integration-section-title { margin: 0; }
+.integration-page fieldset { border: 1px solid var(--border); border-radius: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; }
+.integration-page .integration-check { flex-direction: row; align-items: center; }
+.integration-range { display: flex; gap: 14px; flex-wrap: wrap; }
+.integration-range label { flex: 1; }
+.integration-copy { display: flex; gap: 8px; margin-top: 12px; }.integration-copy input { flex: 1; }
+.integration-empty { text-align: center; padding: 36px; color: var(--muted-foreground); }.integration-empty svg { margin: 0 auto 10px; }.integration-empty span { font-size: 13px; }
+.integration-page .integration-error, .integration-page .integration-danger { color: #b84943; }
+.integration-capability { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }.integration-capability small { display: block; color: var(--muted-foreground); margin-top: 4px; }
+.integration-page details summary { cursor: pointer; font-size: 14px; }.integration-page pre { padding: 16px; overflow-x: auto; border-radius: 8px; background: var(--muted); font-size: 12px; }
+@media (max-width: 850px) { .integration-service { flex-wrap: wrap; }.integration-service > div { flex-basis: 100%; }.integration-page fieldset { grid-template-columns: 1fr; } }
+.integration-conversations { grid-column: 1 / -1; max-height: 240px; overflow: auto; margin: 10px 0; display: grid; gap: 8px; }
+.integration-conversations small { display: block; color: var(--muted-foreground); font-size: 11px; overflow-wrap: anywhere; }
+.integration-page fieldset > details { grid-column: 1 / -1; }

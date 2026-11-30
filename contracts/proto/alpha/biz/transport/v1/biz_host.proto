@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package alpha.biz.transport.v1;
+
+import "alpha/biz/v1/biz.proto";
+import "alpha/capture/v1/capture.proto";
+import "alpha/common/v1/common.proto";
+
+// Private inherited-stdio envelope for the long-lived Biz Host. One process
+// owns all bundle actors, so every request and response remains typed and
+// correlated without a loopback listener or string method dispatcher.
+message BizHostCallRequest {
+  uint64 request_id = 1;
+
+  oneof call {
+    alpha.biz.v1.BizHelloRequest hello = 10;
+    alpha.biz.v1.OpenBundleSessionRequest open_bundle = 11;
+    alpha.biz.v1.ListArticlePageRequest list_page = 12;
+    alpha.biz.v1.FetchArticleRequest fetch_article = 13;
+    alpha.biz.v1.FetchAssetRequest fetch_asset = 16;
+    alpha.biz.v1.CloseBundleSessionRequest close_bundle = 14;
+    alpha.biz.v1.CancelBizRunRequest cancel_run = 15;
+    alpha.capture.v1.StartCaptureRequest start_capture = 17;
+    alpha.capture.v1.WatchCaptureRequest watch_capture = 18;
+    alpha.capture.v1.CancelCaptureRequest cancel_capture = 19;
+  }
+}
+
+message BizHostCallResponse {
+  uint64 request_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+
+  oneof result {
+    alpha.biz.v1.BizHelloResponse hello = 10;
+    alpha.biz.v1.OpenBundleSessionResponse open_bundle = 11;
+    alpha.biz.v1.ListArticlePageResponse list_page = 12;
+    alpha.biz.v1.FetchArticleResponse fetch_article = 13;
+    alpha.biz.v1.FetchAssetResponse fetch_asset = 16;
+    alpha.biz.v1.CloseBundleSessionResponse close_bundle = 14;
+    alpha.biz.v1.CancelBizRunResponse cancel_run = 15;
+    alpha.capture.v1.StartCaptureResponse start_capture = 17;
+    alpha.biz.v1.WatchCaptureBatchResponse watch_capture = 18;
+    alpha.capture.v1.CancelCaptureResponse cancel_capture = 19;
+  }
+}

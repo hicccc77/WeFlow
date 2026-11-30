@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package alpha.update.v1;
+
+import "alpha/common/v1/common.proto";
+
+service UpdatePolicy {
+  rpc GetPolicy(GetUpdatePolicyRequest) returns (UpdatePolicyDocument);
+}
+
+message GetUpdatePolicyRequest {
+  string product = 1;
+  string channel = 2;
+  string platform = 3;
+  string arch = 4;
+  string current_version = 5;
+}
+
+message UpdateArtifact {
+  string platform = 1;
+  string arch = 2;
+  string version = 3;
+  string download_url = 4;
+  bytes sha512 = 5;
+  uint64 size_bytes = 6;
+  string installer_kind = 7;
+}
+
+message UpdateSignature {
+  string algorithm = 1;
+  string key_id = 2;
+  bytes signature = 3;
+}
+
+message UpdatePolicyDocument {
+  uint32 schema_version = 1;
+  string product = 2;
+  string channel = 3;
+  string latest_version = 4;
+  string minimum_supported_version = 5;
+  repeated string blocked_versions = 6;
+  int64 issued_at_unix_ms = 7;
+  int64 expires_at_unix_ms = 8;
+  repeated UpdateArtifact artifacts = 9;
+  string title = 10;
+  string message = 11;
+  string release_notes = 12;
+  UpdateSignature signature = 13;
+  alpha.common.v1.AlphaError error = 14;
+}

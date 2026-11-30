@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+package alpha.biz.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/capture/v1/capture.proto";
+import "alpha/security/v1/security.proto";
+
+// alpha-biz-host is long-lived. It owns one serialized MMTLS actor for each
+// open MaterialBundle session so multiple jobs cannot race sequence counters.
+service BizHost {
+  rpc Hello(BizHelloRequest) returns (BizHelloResponse);
+  rpc OpenBundleSession(OpenBundleSessionRequest) returns (OpenBundleSessionResponse);
+  rpc ListArticlePage(ListArticlePageRequest) returns (ListArticlePageResponse);
+  rpc FetchArticle(FetchArticleRequest) returns (FetchArticleResponse);
+  rpc FetchAsset(FetchAssetRequest) returns (FetchAssetResponse);
+  rpc CloseBundleSession(CloseBundleSessionRequest) returns (CloseBundleSessionResponse);
+  rpc CancelRun(CancelBizRunRequest) returns (CancelBizRunResponse);
+  rpc StartCapture(alpha.capture.v1.StartCaptureRequest) returns (alpha.capture.v1.StartCaptureResponse);
+  rpc WatchCapture(alpha.capture.v1.WatchCaptureRequest) returns (WatchCaptureBatchResponse);
+  rpc CancelCapture(alpha.capture.v1.CancelCaptureRequest) returns (alpha.capture.v1.CancelCaptureResponse);
+}
+
+message WatchCaptureBatchResponse {
+  repeated alpha.capture.v1.CaptureEvent events = 1;
+  bool done = 2;
+  uint64 last_event_seq = 3;
+}
+
+message BizHelloRequest {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string engine_build_id = 3;
+  bytes nonce = 4;
+}
+
+message BizHelloResponse {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string host_build_id = 3;
+  string session_id = 4;
+  repeated string capabilities = 5;
+  bytes nonce = 6;
+}
+
+message OpenBundleSessionRequest {
+  alpha.security.v1.MaterialDeliveryTicket delivery_ticket = 1;
+}
+
+message OpenBundleSessionResponse {
+  string bundle_session_id = 1;
+  alpha.security.v1.MaterialBundleDescriptor bundle = 2;
+  alpha.common.v1.AlphaError error = 3;
+}
+
+message OfficialAccountRef {
+  string account_id = 1;
+  string username = 2;
+  string display_name = 3;
+}
+
+message ArticleRef {
+  string source_article_id = 1;
+  string canonical_url = 2;
+  string title = 3;
+  string summary = 4;
+  string author = 5;
+  int64 published_at_unix_ms = 6;
+  string cover_url = 7;
+}
+
+message ListArticlePageRequest {
+  string run_id = 1;
+  string bundle_session_id = 2;
+  OfficialAccountRef official_account = 3;
+  bytes cursor = 4;
+  uint32 page_size = 5;
+}
+
+message ListArticlePageResponse {
+  repeated ArticleRef articles = 1;
+  bytes next_cursor = 2;
+  bool done = 3;
+  alpha.common.v1.AlphaError error = 4;
+}
+
+message ArticleAssetRef {
+  string source_url = 1;
+  string asset_kind = 2;
+  string declared_mime_type = 3;
+}
+
+message CanonicalArticle {
+  ArticleRef article = 1;
+  string sanitized_html = 2;
+  string plain_text = 3;
+  repeated ArticleAssetRef assets = 4;
+  bytes source_body_sha256 = 5;
+}
+
+message FetchArticleRequest {
+  string run_id = 1;
+  string bundle_session_id = 2;
+  ArticleRef article = 3;
+}
+
+message FetchArticleResponse {
+  CanonicalArticle article = 1;
+  alpha.common.v1.AlphaError error = 2;
+}
+
+// Fetches one allow-listed article asset through the already-open bundle
+// session. The response is intentionally bounded and carries a digest so the
+// Engine can commit the bytes atomically without trusting a remote filename.
+message FetchAssetRequest {
+  string run_id = 1;
+  string bundle_session_id = 2;
+  ArticleAssetRef asset = 3;
+}
+
+message FetchAssetResponse {
+  bytes data = 1;
+  string content_type = 2;
+  bytes sha256 = 3;
+  uint64 size_bytes = 4;
+}
+
+message CloseBundleSessionRequest {
+  string bundle_session_id = 1;
+  string reason_code = 2;
+}
+
+message CloseBundleSessionResponse {
+  alpha.common.v1.AlphaError error = 1;
+}
+
+message CancelBizRunRequest {
+  string run_id = 1;
+  string reason_code = 2;
+}
+
+message CancelBizRunResponse {
+  bool cancellation_requested = 1;
+}

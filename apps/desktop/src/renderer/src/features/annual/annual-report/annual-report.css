@@ -1,0 +1,74 @@
+/* 年度报告 chapters: ruled columns, leader lines and run lines instead of boxes. Tokens only. */
+
+/* 聊得最多的人: the top three in ruled columns, then 4–10 as leader lines */
+.report-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 48px; margin: 0; padding: 0; list-style: none; }
+.report-podium li { position: relative; display: grid; min-width: 0; align-content: start; justify-items: start; gap: 12px; }
+.report-podium li + li::before { content: ''; position: absolute; top: 0; bottom: 0; left: -24px; width: 1px; background: var(--border); }
+.report-podium-rank { color: var(--muted-foreground); font: 400 48px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.report-podium li[data-rank='1'] .report-podium-rank { color: var(--accent-people); }
+.report-sent-received { display: grid; width: 100%; min-width: 0; gap: 6px; }
+.report-split { display: block; width: 100%; height: 4px; }
+.report-split > span { display: block; height: 100%; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--accent-people-fill) 45%, var(--card)); }
+.report-split > span > span { display: block; height: 100%; background: var(--primary); }
+.report-sent-received small { color: var(--muted-foreground); font: 400 11px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+.report-rank-list { padding-top: 8px; border-top: 1px solid var(--border); }
+.report-rank-split { white-space: nowrap; }
+
+/* 每个月陪你最多的人: a cell per period; the same friend's run is joined avatar to avatar */
+.report-companions { --companion-gap: 16px; --companion-avatar: 32px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 28px var(--companion-gap); margin: 0; padding: 0; list-style: none; }
+.report-companions[data-per-year='true'] { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.report-companions li { position: relative; display: grid; min-width: 0; align-content: start; justify-items: start; }
+.report-companion-period { height: 20px; color: var(--foreground); font: 600 13px/20px var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.report-companion-period small { margin-left: 1px; color: var(--muted-foreground); font: 400 12px/20px var(--font-sans); }
+.report-companion-rule { display: block; width: 100%; height: 1px; margin: 8px 0; background: var(--border); }
+.report-companions li[data-state='future'] .report-companion-rule { height: 0; border-top: 1px dashed var(--border); background: none; }
+.report-companions li:not([data-state='friend']) .report-companion-period { color: var(--muted-foreground); }
+/* [data-size] outranks ReportPerson's own size rules whatever the stylesheets' order. */
+.report-companions .report-person[data-size] { width: 100%; flex-direction: column; align-items: flex-start; gap: 6px; }
+.report-companions .report-person[data-size] .report-avatar { position: relative; z-index: 1; width: var(--companion-avatar); height: var(--companion-avatar); }
+.report-companions .report-person-copy { width: 100%; }
+.report-companions li > small { margin-top: 4px; color: var(--muted-foreground); font: 400 11px/1.5 var(--font-sans); font-variant-numeric: tabular-nums; }
+/* The run line sits at the avatars' centre (20 + 8 + 1 + 8 px down to the avatar, then half of it), from the previous avatar to this one. */
+.report-companions li[data-continues='true']::before { content: ''; position: absolute; top: calc(37px + var(--companion-avatar) / 2 - 1px); left: calc(var(--companion-avatar) / 2 - 100% - var(--companion-gap)); width: calc(100% + var(--companion-gap)); height: 2px; border-radius: 1px; background: var(--accent-people-fill); }
+
+/* 深夜陪聊 side note */
+.report-night { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.report-night > svg { flex: 0 0 auto; color: var(--accent-time); }
+.report-night p { min-width: 0; flex: 1 1 260px; margin: 0; font: var(--text-body); }
+
+/* 渐渐少聊的人: the two halves on one scale */
+.report-fading-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 32px; }
+.report-fading-half { display: grid; min-width: 0; align-content: start; gap: 8px; }
+.report-fading-kicker { color: var(--muted-foreground); font: var(--text-kicker); letter-spacing: .16em; }
+.report-fading-half[data-half='late'] .report-figure strong { color: var(--muted-foreground); }
+.report-fading-track { display: block; height: 6px; }
+.report-fading-track > span { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+.report-fading-half[data-half='late'] .report-fading-track > span { background: var(--accent-people-fill); }
+.report-fading-half small { color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+.report-fading-arrow { flex: 0 0 auto; color: var(--rule-strong); }
+
+/* 你的口头禅: the ranked list beside a cloud whose frame runs the full height of the list. 朋友圈: three columns. */
+.report-columns.report-phrases { grid-template-columns: minmax(200px, .8fr) minmax(0, 1.5fr); align-items: stretch; }
+.report-phrases .chart-word-cloud { --cloud-min-height: 360px; }
+.report-columns.report-moments { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@container report-chapter (max-width: 680px) {
+  .report-columns.report-moments { grid-template-columns: minmax(0, 1fr); }
+  .report-columns.report-moments > * + *::before { top: -16px; right: 0; bottom: auto; left: 0; width: auto; height: 1px; }
+}
+
+@container report-chapter (max-width: 600px) {
+  .report-companions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@container report-chapter (max-width: 560px) {
+  .report-podium { grid-template-columns: minmax(0, 1fr); }
+  .report-podium li + li::before { top: -16px; right: 0; bottom: auto; left: 0; width: auto; height: 1px; }
+  .report-columns.report-phrases { grid-template-columns: minmax(0, 1fr); }
+  .report-phrases .chart-word-cloud { --cloud-min-height: 320px; }
+  .report-rank-split { display: none; }
+}
+
+@container report-chapter (max-width: 420px) {
+  .report-fading-pair { gap: 12px; }
+}

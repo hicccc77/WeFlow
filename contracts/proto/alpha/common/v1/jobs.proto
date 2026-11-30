@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package alpha.common.v1;
+
+import "alpha/common/v1/common.proto";
+
+enum JobKind {
+  JOB_KIND_UNSPECIFIED = 0;
+  JOB_KIND_EXPORT = 1;
+  JOB_KIND_INDEX = 2;
+  JOB_KIND_MEDIA = 3;
+  JOB_KIND_OFFICIAL_EXPORT = 4;
+  JOB_KIND_AGENT = 5;
+  JOB_KIND_MESSAGE_SEND = 6;
+}
+
+enum JobState {
+  JOB_STATE_UNSPECIFIED = 0;
+  JOB_STATE_QUEUED = 1;
+  JOB_STATE_LEASING = 2;
+  JOB_STATE_RUNNING = 3;
+  JOB_STATE_WAITING_INPUT = 4;
+  JOB_STATE_WAITING_APPROVAL = 5;
+  JOB_STATE_PAUSED = 6;
+  JOB_STATE_RETRY_WAIT = 7;
+  JOB_STATE_CANCEL_REQUESTED = 8;
+  JOB_STATE_CANCELED = 9;
+  JOB_STATE_COMPLETED = 10;
+  JOB_STATE_COMPLETED_WITH_ERRORS = 11;
+  JOB_STATE_FAILED = 12;
+}
+
+enum JobPhase {
+  JOB_PHASE_UNSPECIFIED = 0;
+  JOB_PHASE_PREPARING = 1;
+  JOB_PHASE_DISCOVERING = 2;
+  JOB_PHASE_LISTING = 3;
+  JOB_PHASE_FETCHING = 4;
+  JOB_PHASE_PROCESSING = 5;
+  JOB_PHASE_RENDERING = 6;
+  JOB_PHASE_PACKAGING = 7;
+  JOB_PHASE_FINALIZING = 8;
+  JOB_PHASE_WAITING = 9;
+}
+
+message JobSummary {
+  string job_id = 1;
+  JobKind kind = 2;
+  JobState state = 3;
+  JobPhase phase = 4;
+  uint64 latest_event_seq = 5;
+  uint64 created_at_unix_ms = 6;
+  uint64 updated_at_unix_ms = 7;
+  uint64 finished_at_unix_ms = 8;
+  AlphaError error = 9;
+}
+
+message JobStateChanged {
+  JobState previous = 1;
+  JobState current = 2;
+  JobPhase phase = 3;
+  string reason_code = 4;
+}
+
+message JobProgress {
+  JobPhase phase = 1;
+  uint64 completed_items = 2;
+  uint64 total_items = 3;
+  string message_key = 4;
+}
+
+message JobCheckpointCommitted {
+  string checkpoint_id = 1;
+  uint64 committed_items = 2;
+}
+
+message ArtifactRef {
+  string artifact_id = 1;
+  string media_type = 2;
+  string display_name = 3;
+  uint64 size_bytes = 4;
+}
+
+message JobArtifactCommitted {
+  ArtifactRef artifact = 1;
+}
+
+message JobNotice {
+  enum Severity {
+    SEVERITY_UNSPECIFIED = 0;
+    SEVERITY_INFO = 1;
+    SEVERITY_WARNING = 2;
+  }
+  Severity severity = 1;
+  string code = 2;
+  string message_key = 3;
+}
+
+message JobEvent {
+  string job_id = 1;
+  uint64 event_seq = 2;
+  uint64 created_at_unix_ms = 3;
+  TraceContext trace = 4;
+  oneof event {
+    JobStateChanged state_changed = 10;
+    JobProgress progress = 11;
+    JobCheckpointCommitted checkpoint_committed = 12;
+    JobArtifactCommitted artifact_committed = 13;
+    JobNotice notice = 14;
+  }
+}

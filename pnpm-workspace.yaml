@@ -1,0 +1,11 @@
+packages:
+  - apps/desktop
+
+allowBuilds:
+  electron: true
+  electron-winstaller: true
+  esbuild: true
+  ffmpeg-static: set this to true or false
+
+overrides:
+  "app-builder-lib>@electron/get": 3.1.0

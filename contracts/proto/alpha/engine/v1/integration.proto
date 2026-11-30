@@ -1,0 +1,58 @@
+syntax = "proto3";
+package alpha.engine.v1;
+import "alpha/engine/v1/engine.proto";
+
+// Local application grants are owned, sealed and checked by the private authority.
+message IntegrationGrant {
+  string name = 1;
+  string account_id = 2;
+  bool all_conversations = 3;
+  repeated string conversation_ids = 4;
+  repeated string operations = 5;
+  optional int64 start_time_unix_ms = 6;
+  optional int64 end_time_unix_ms = 7;
+  int64 expires_at = 8;
+}
+message IntegrationApplication {
+  string id = 1;
+  IntegrationGrant grant = 2;
+  int64 created_at = 3;
+  optional int64 revoked_at = 4;
+}
+message CreateIntegrationApplicationRequest { IntegrationGrant grant = 1; }
+message CreateIntegrationApplicationResponse { IntegrationApplication application = 1; string credential = 2; }
+message ListIntegrationApplicationsRequest {}
+message ListIntegrationApplicationsResponse { repeated IntegrationApplication applications = 1; }
+message AuthenticateIntegrationApplicationRequest { string credential = 1; }
+message AuthenticateIntegrationApplicationResponse { IntegrationApplication application = 1; uint64 active_handle_generation = 2; }
+message RevokeIntegrationApplicationRequest { string application_id = 1; }
+message RevokeIntegrationApplicationResponse { bool revoked = 1; }
+// Closed typed surface: unknown/new operations never silently inherit integration access.
+message CallIntegrationRequest {
+  string application_id = 1;
+  string credential = 2;
+  oneof request {
+    ListAccountsRequest list_accounts = 12;
+    ListConversationsRequest list_conversations = 14;
+    ListMessagesRequest list_messages = 15;
+    SearchMessagesRequest search_messages = 17;
+    ContactsRequest list_contacts = 42;
+    GetChatExportCapabilitiesRequest get_chat_export_capabilities = 121;
+    StartChatExportRequest start_chat_export = 122;
+    WatchChatExportRequest watch_chat_export = 124;
+    CancelChatExportRequest cancel_chat_export = 125;
+  }
+}
+message CallIntegrationResponse {
+  oneof response {
+    ListAccountsResponse list_accounts = 12;
+    ListConversationsResponse list_conversations = 14;
+    ListMessagesResponse list_messages = 15;
+    SearchMessagesResponse search_messages = 17;
+    ContactsResponse list_contacts = 42;
+    GetChatExportCapabilitiesResponse get_chat_export_capabilities = 121;
+    StartChatExportResponse start_chat_export = 122;
+    ChatExportJobSnapshot watch_chat_export = 124;
+    CancelChatExportResponse cancel_chat_export = 125;
+  }
+}
