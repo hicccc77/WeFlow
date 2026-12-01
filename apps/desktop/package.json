@@ -51,7 +51,7 @@
     "@types/react-dom": "19.2.5",
     "@vitejs/plugin-react": "5.2.0",
     "clsx": "2.1.1",
-    "electron": "44.0.0",
+    "electron": "44.9.1",
     "electron-builder": "26.15.3",
     "electron-vite": "5.0.0",
     "lucide-react": "1.34.0",
@@ -60,7 +60,7 @@
     "tailwind-merge": "3.6.0",
     "tailwindcss": "4.3.3",
     "typescript": "7.0.2",
-    "vite": "7.3.6",
+    "vite": "7.3.7",
     "class-variance-authority": "0.7.1",
     "esbuild": "0.28.2"
   },
