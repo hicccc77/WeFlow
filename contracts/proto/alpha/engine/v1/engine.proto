@@ -37,19 +37,29 @@ message GetApplicationLockStatusResponse {
   alpha.security.v1.ApplicationLockStatus status = 1;
 }
 
-message GetFirstLaunchNoticeStatusRequest {
-  string copy_digest = 1;
+message GetFirstLaunchNoticeStatusRequest {}
+
+message FirstLaunchNoticeSection {
+  string heading = 1;
+  repeated string paragraphs = 2;
+}
+
+message FirstLaunchNoticeContent {
+  string eyebrow = 1;
+  string title = 2;
+  repeated FirstLaunchNoticeSection sections = 3;
+  string confirm_label = 4;
+  string decline_label = 5;
 }
 
 message GetFirstLaunchNoticeStatusResponse {
   bool accepted = 1;
   uint64 remaining_ms = 2;
   uint64 min_read_ms = 3;
+  FirstLaunchNoticeContent content = 4;
 }
 
-message AcceptFirstLaunchNoticeRequest {
-  string copy_digest = 1;
-}
+message AcceptFirstLaunchNoticeRequest {}
 
 message AcceptFirstLaunchNoticeResponse {
   bool accepted = 1;

@@ -1,6 +1,6 @@
 {
   "name": "@weflow-lite/desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "WeFlow-Lite desktop",
   "private": true,
   "main": "out/main/index.js",

@@ -558,17 +558,29 @@ export interface GetApplicationLockStatusResponse {
 }
 
 export interface GetFirstLaunchNoticeStatusRequest {
-  copyDigest: string;
+}
+
+export interface FirstLaunchNoticeSection {
+  heading: string;
+  paragraphs: string[];
+}
+
+export interface FirstLaunchNoticeContent {
+  eyebrow: string;
+  title: string;
+  sections: FirstLaunchNoticeSection[];
+  confirmLabel: string;
+  declineLabel: string;
 }
 
 export interface GetFirstLaunchNoticeStatusResponse {
   accepted: boolean;
   remainingMs: bigint;
   minReadMs: bigint;
+  content?: FirstLaunchNoticeContent | undefined;
 }
 
 export interface AcceptFirstLaunchNoticeRequest {
-  copyDigest: string;
 }
 
 export interface AcceptFirstLaunchNoticeResponse {
@@ -1837,14 +1849,11 @@ export const GetApplicationLockStatusResponse: MessageFns<GetApplicationLockStat
 };
 
 function createBaseGetFirstLaunchNoticeStatusRequest(): GetFirstLaunchNoticeStatusRequest {
-  return { copyDigest: "" };
+  return {};
 }
 
 export const GetFirstLaunchNoticeStatusRequest: MessageFns<GetFirstLaunchNoticeStatusRequest> = {
-  encode(message: GetFirstLaunchNoticeStatusRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
-    if (message.copyDigest !== "") {
-      writer.uint32(10).string(message.copyDigest);
-    }
+  encode(_: GetFirstLaunchNoticeStatusRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     return writer;
   },
 
@@ -1861,12 +1870,82 @@ export const GetFirstLaunchNoticeStatusRequest: MessageFns<GetFirstLaunchNoticeS
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(_: any): GetFirstLaunchNoticeStatusRequest {
+    return {};
+  },
+
+  toJSON(_: GetFirstLaunchNoticeStatusRequest): unknown {
+    const obj: any = {};
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<GetFirstLaunchNoticeStatusRequest>, I>>(
+    base?: I,
+  ): GetFirstLaunchNoticeStatusRequest {
+    return GetFirstLaunchNoticeStatusRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<GetFirstLaunchNoticeStatusRequest>, I>>(
+    _: I,
+  ): GetFirstLaunchNoticeStatusRequest {
+    const message = createBaseGetFirstLaunchNoticeStatusRequest();
+    return message;
+  },
+};
+
+function createBaseFirstLaunchNoticeSection(): FirstLaunchNoticeSection {
+  return { heading: "", paragraphs: [] };
+}
+
+export const FirstLaunchNoticeSection: MessageFns<FirstLaunchNoticeSection> = {
+  encode(message: FirstLaunchNoticeSection, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.heading !== "") {
+      writer.uint32(10).string(message.heading);
+    }
+    for (const v of message.paragraphs) {
+      writer.uint32(18).string(v!);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): FirstLaunchNoticeSection {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseFirstLaunchNoticeSection();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
           case 1: {
             if (tag !== 10) {
               break;
             }
 
-            message.copyDigest = reader.string();
+            message.heading = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.paragraphs.push(reader.string());
             continue;
           }
         }
@@ -1881,40 +1960,182 @@ export const GetFirstLaunchNoticeStatusRequest: MessageFns<GetFirstLaunchNoticeS
     }
   },
 
-  fromJSON(object: any): GetFirstLaunchNoticeStatusRequest {
+  fromJSON(object: any): FirstLaunchNoticeSection {
     return {
-      copyDigest: isSet(object.copyDigest)
-        ? globalThis.String(object.copyDigest)
-        : isSet(object.copy_digest)
-        ? globalThis.String(object.copy_digest)
-        : "",
+      heading: isSet(object.heading) ? globalThis.String(object.heading) : "",
+      paragraphs: globalThis.Array.isArray(object?.paragraphs)
+        ? object.paragraphs.map((e: any) => globalThis.String(e))
+        : [],
     };
   },
 
-  toJSON(message: GetFirstLaunchNoticeStatusRequest): unknown {
+  toJSON(message: FirstLaunchNoticeSection): unknown {
     const obj: any = {};
-    if (message.copyDigest !== "") {
-      obj.copyDigest = message.copyDigest;
+    if (message.heading !== "") {
+      obj.heading = message.heading;
+    }
+    if (message.paragraphs?.length) {
+      obj.paragraphs = message.paragraphs;
     }
     return obj;
   },
 
-  create<I extends Exact<DeepPartial<GetFirstLaunchNoticeStatusRequest>, I>>(
-    base?: I,
-  ): GetFirstLaunchNoticeStatusRequest {
-    return GetFirstLaunchNoticeStatusRequest.fromPartial(base ?? ({} as any));
+  create<I extends Exact<DeepPartial<FirstLaunchNoticeSection>, I>>(base?: I): FirstLaunchNoticeSection {
+    return FirstLaunchNoticeSection.fromPartial(base ?? ({} as any));
   },
-  fromPartial<I extends Exact<DeepPartial<GetFirstLaunchNoticeStatusRequest>, I>>(
-    object: I,
-  ): GetFirstLaunchNoticeStatusRequest {
-    const message = createBaseGetFirstLaunchNoticeStatusRequest();
-    message.copyDigest = object.copyDigest ?? "";
+  fromPartial<I extends Exact<DeepPartial<FirstLaunchNoticeSection>, I>>(object: I): FirstLaunchNoticeSection {
+    const message = createBaseFirstLaunchNoticeSection();
+    message.heading = object.heading ?? "";
+    message.paragraphs = object.paragraphs?.map((e) => e) || [];
+    return message;
+  },
+};
+
+function createBaseFirstLaunchNoticeContent(): FirstLaunchNoticeContent {
+  return { eyebrow: "", title: "", sections: [], confirmLabel: "", declineLabel: "" };
+}
+
+export const FirstLaunchNoticeContent: MessageFns<FirstLaunchNoticeContent> = {
+  encode(message: FirstLaunchNoticeContent, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.eyebrow !== "") {
+      writer.uint32(10).string(message.eyebrow);
+    }
+    if (message.title !== "") {
+      writer.uint32(18).string(message.title);
+    }
+    for (const v of message.sections) {
+      FirstLaunchNoticeSection.encode(v!, writer.uint32(26).fork()).join();
+    }
+    if (message.confirmLabel !== "") {
+      writer.uint32(34).string(message.confirmLabel);
+    }
+    if (message.declineLabel !== "") {
+      writer.uint32(42).string(message.declineLabel);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): FirstLaunchNoticeContent {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseFirstLaunchNoticeContent();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.eyebrow = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.title = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.sections.push(FirstLaunchNoticeSection.decode(reader, reader.uint32()));
+            continue;
+          }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.confirmLabel = reader.string();
+            continue;
+          }
+          case 5: {
+            if (tag !== 42) {
+              break;
+            }
+
+            message.declineLabel = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): FirstLaunchNoticeContent {
+    return {
+      eyebrow: isSet(object.eyebrow) ? globalThis.String(object.eyebrow) : "",
+      title: isSet(object.title) ? globalThis.String(object.title) : "",
+      sections: globalThis.Array.isArray(object?.sections)
+        ? object.sections.map((e: any) => FirstLaunchNoticeSection.fromJSON(e))
+        : [],
+      confirmLabel: isSet(object.confirmLabel)
+        ? globalThis.String(object.confirmLabel)
+        : isSet(object.confirm_label)
+        ? globalThis.String(object.confirm_label)
+        : "",
+      declineLabel: isSet(object.declineLabel)
+        ? globalThis.String(object.declineLabel)
+        : isSet(object.decline_label)
+        ? globalThis.String(object.decline_label)
+        : "",
+    };
+  },
+
+  toJSON(message: FirstLaunchNoticeContent): unknown {
+    const obj: any = {};
+    if (message.eyebrow !== "") {
+      obj.eyebrow = message.eyebrow;
+    }
+    if (message.title !== "") {
+      obj.title = message.title;
+    }
+    if (message.sections?.length) {
+      obj.sections = message.sections.map((e) => FirstLaunchNoticeSection.toJSON(e));
+    }
+    if (message.confirmLabel !== "") {
+      obj.confirmLabel = message.confirmLabel;
+    }
+    if (message.declineLabel !== "") {
+      obj.declineLabel = message.declineLabel;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<FirstLaunchNoticeContent>, I>>(base?: I): FirstLaunchNoticeContent {
+    return FirstLaunchNoticeContent.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<FirstLaunchNoticeContent>, I>>(object: I): FirstLaunchNoticeContent {
+    const message = createBaseFirstLaunchNoticeContent();
+    message.eyebrow = object.eyebrow ?? "";
+    message.title = object.title ?? "";
+    message.sections = object.sections?.map((e) => FirstLaunchNoticeSection.fromPartial(e)) || [];
+    message.confirmLabel = object.confirmLabel ?? "";
+    message.declineLabel = object.declineLabel ?? "";
     return message;
   },
 };
 
 function createBaseGetFirstLaunchNoticeStatusResponse(): GetFirstLaunchNoticeStatusResponse {
-  return { accepted: false, remainingMs: 0n, minReadMs: 0n };
+  return { accepted: false, remainingMs: 0n, minReadMs: 0n, content: undefined };
 }
 
 export const GetFirstLaunchNoticeStatusResponse: MessageFns<GetFirstLaunchNoticeStatusResponse> = {
@@ -1933,6 +2154,9 @@ export const GetFirstLaunchNoticeStatusResponse: MessageFns<GetFirstLaunchNotice
         throw new globalThis.Error("value provided for field message.minReadMs of type uint64 too large");
       }
       writer.uint32(24).uint64(message.minReadMs);
+    }
+    if (message.content !== undefined) {
+      FirstLaunchNoticeContent.encode(message.content, writer.uint32(34).fork()).join();
     }
     return writer;
   },
@@ -1974,6 +2198,14 @@ export const GetFirstLaunchNoticeStatusResponse: MessageFns<GetFirstLaunchNotice
             message.minReadMs = reader.uint64() as bigint;
             continue;
           }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.content = FirstLaunchNoticeContent.decode(reader, reader.uint32());
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -1999,6 +2231,7 @@ export const GetFirstLaunchNoticeStatusResponse: MessageFns<GetFirstLaunchNotice
         : isSet(object.min_read_ms)
         ? BigInt(object.min_read_ms)
         : 0n,
+      content: isSet(object.content) ? FirstLaunchNoticeContent.fromJSON(object.content) : undefined,
     };
   },
 
@@ -2012,6 +2245,9 @@ export const GetFirstLaunchNoticeStatusResponse: MessageFns<GetFirstLaunchNotice
     }
     if (message.minReadMs !== 0n) {
       obj.minReadMs = message.minReadMs.toString();
+    }
+    if (message.content !== undefined) {
+      obj.content = FirstLaunchNoticeContent.toJSON(message.content);
     }
     return obj;
   },
@@ -2030,19 +2266,19 @@ export const GetFirstLaunchNoticeStatusResponse: MessageFns<GetFirstLaunchNotice
       ? BigInt(object.remainingMs)
       : 0n;
     message.minReadMs = (object.minReadMs !== undefined && object.minReadMs !== null) ? BigInt(object.minReadMs) : 0n;
+    message.content = (object.content !== undefined && object.content !== null)
+      ? FirstLaunchNoticeContent.fromPartial(object.content)
+      : undefined;
     return message;
   },
 };
 
 function createBaseAcceptFirstLaunchNoticeRequest(): AcceptFirstLaunchNoticeRequest {
-  return { copyDigest: "" };
+  return {};
 }
 
 export const AcceptFirstLaunchNoticeRequest: MessageFns<AcceptFirstLaunchNoticeRequest> = {
-  encode(message: AcceptFirstLaunchNoticeRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
-    if (message.copyDigest !== "") {
-      writer.uint32(10).string(message.copyDigest);
-    }
+  encode(_: AcceptFirstLaunchNoticeRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     return writer;
   },
 
@@ -2059,14 +2295,6 @@ export const AcceptFirstLaunchNoticeRequest: MessageFns<AcceptFirstLaunchNoticeR
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
-          case 1: {
-            if (tag !== 10) {
-              break;
-            }
-
-            message.copyDigest = reader.string();
-            continue;
-          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -2079,32 +2307,20 @@ export const AcceptFirstLaunchNoticeRequest: MessageFns<AcceptFirstLaunchNoticeR
     }
   },
 
-  fromJSON(object: any): AcceptFirstLaunchNoticeRequest {
-    return {
-      copyDigest: isSet(object.copyDigest)
-        ? globalThis.String(object.copyDigest)
-        : isSet(object.copy_digest)
-        ? globalThis.String(object.copy_digest)
-        : "",
-    };
+  fromJSON(_: any): AcceptFirstLaunchNoticeRequest {
+    return {};
   },
 
-  toJSON(message: AcceptFirstLaunchNoticeRequest): unknown {
+  toJSON(_: AcceptFirstLaunchNoticeRequest): unknown {
     const obj: any = {};
-    if (message.copyDigest !== "") {
-      obj.copyDigest = message.copyDigest;
-    }
     return obj;
   },
 
   create<I extends Exact<DeepPartial<AcceptFirstLaunchNoticeRequest>, I>>(base?: I): AcceptFirstLaunchNoticeRequest {
     return AcceptFirstLaunchNoticeRequest.fromPartial(base ?? ({} as any));
   },
-  fromPartial<I extends Exact<DeepPartial<AcceptFirstLaunchNoticeRequest>, I>>(
-    object: I,
-  ): AcceptFirstLaunchNoticeRequest {
+  fromPartial<I extends Exact<DeepPartial<AcceptFirstLaunchNoticeRequest>, I>>(_: I): AcceptFirstLaunchNoticeRequest {
     const message = createBaseAcceptFirstLaunchNoticeRequest();
-    message.copyDigest = object.copyDigest ?? "";
     return message;
   },
 };
