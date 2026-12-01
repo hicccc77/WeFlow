@@ -1,0 +1,143 @@
+syntax = "proto3";
+
+package alpha.native.v1;
+
+message NativeField {
+  string name = 1;
+  string value = 2;
+
+  uint32 value_kind = 3;
+  bool truncated = 4;
+}
+
+message ContactDirectoryFilter {
+
+  repeated string categories = 1;
+
+  ContactExportScope export_scope = 2;
+}
+
+message ContactExportScope {
+
+  bool include_profile = 1;
+
+  bool include_avatar = 2;
+}
+
+message ClassifiedContact {
+  NativeContactRecord contact = 1;
+  string category = 2;
+  string official_account_kind = 3;
+
+  ContactExportDetails export_details = 4;
+}
+
+message ContactExportDetails {
+
+  NativeContactProfile profile = 1;
+
+  bytes avatar = 2;
+
+  string avatar_mime_type = 3;
+}
+
+message ContactCategoryCount {
+  string category = 1;
+  uint32 count = 2;
+}
+
+message ContactDirectoryPage {
+  repeated ClassifiedContact items = 1;
+
+  repeated ContactCategoryCount counts = 2;
+  uint32 total = 3;
+  bool has_more = 4;
+}
+
+message ContactLookup {
+
+  repeated string usernames = 1;
+}
+
+message ContactLookupResult {
+
+  repeated NativeContactRecord items = 1;
+}
+
+message NativeContactRecord {
+  string username = 1;
+  string display_name = 2;
+  string alias = 3;
+  string remark = 4;
+  string nickname = 5;
+  string avatar_ref = 6;
+  uint32 local_type = 7;
+  uint64 flags = 8;
+  string source_table = 9;
+  repeated NativeField fields = 10;
+
+  string remote_avatar_ref = 11;
+}
+
+message ListContactsResponse {
+  repeated NativeContactRecord items = 1;
+  string source_database = 2;
+  string source_table = 3;
+  ContactDirectoryPage directory = 4;
+
+  ContactLookupResult lookup = 5;
+}
+
+message NativeContactGroupRef {
+  string username = 1;
+
+  string display_name = 2;
+  string avatar_ref = 3;
+}
+
+message NativeFriendVerification {
+
+  int64 sent_at_unix_ms = 1;
+
+  bool outgoing = 2;
+
+  string content = 3;
+
+  uint32 scene = 4;
+}
+
+message NativeContactProfile {
+  string username = 1;
+
+  uint32 gender = 2;
+  string signature = 3;
+
+  string region = 4;
+
+  string region_country = 5;
+  string region_province = 6;
+  string region_city = 7;
+
+  uint32 add_scene = 8;
+
+  string add_scene_label = 9;
+
+  int64 added_at_unix_ms = 10;
+  string description = 11;
+  repeated string labels = 12;
+
+  string enterprise_name = 13;
+  string big_avatar_ref = 14;
+  repeated NativeContactGroupRef common_groups = 15;
+
+  uint32 common_group_count = 16;
+  bool common_groups_truncated = 17;
+
+  uint32 member_count = 18;
+  string owner_username = 19;
+  string announcement = 20;
+
+  repeated NativeFriendVerification friend_verifications = 21;
+
+  uint32 friend_verification_count = 22;
+}

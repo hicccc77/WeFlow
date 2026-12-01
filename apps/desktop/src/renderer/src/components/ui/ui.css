@@ -1,0 +1,82 @@
+/* Shared primitives. Tokens only; sizes follow the 8px grid and the 8/12px radii. */
+.ui-icon-button { display: inline-grid; flex: 0 0 auto; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted-foreground); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out); }
+.ui-icon-button:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
+.ui-icon-button:active:not(:disabled) { transform: scale(.92); }
+.ui-icon-button.is-active { background: var(--primary-soft); color: var(--primary-ink); }
+.ui-icon-button:disabled { cursor: not-allowed; opacity: .45; }
+.ui-icon-button-sm { width: 32px; height: 32px; }
+
+/* The selection mark is one element that slides to the selected tab: a pill, or the underline. */
+.ui-tabs { position: relative; display: flex; flex-wrap: wrap; gap: 4px; isolation: isolate; }
+.ui-tabs [role='tab'] { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--muted-foreground); font-size: var(--font-caption); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
+.ui-tabs [role='tab']:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
+.ui-tabs [role='tab'][aria-selected='true'] { color: var(--primary-ink); font-weight: 600; }
+.ui-tabs [role='tab'][aria-selected='true']:hover:not(:disabled) { background: transparent; color: var(--primary-ink); }
+.ui-tabs [role='tab']:disabled { cursor: not-allowed; opacity: .45; }
+.ui-tab-indicator { position: absolute; z-index: -1; top: 0; left: 0; width: var(--indicator-w, 0); height: var(--indicator-h, 0); border: 1px solid var(--primary-border); border-radius: var(--radius-sm); background: var(--primary-soft); opacity: 0; transform: translate(var(--indicator-x, 0), var(--indicator-y, 0)); pointer-events: none; }
+.ui-tabs[data-indicator='on'] > .ui-tab-indicator { opacity: 1; }
+.ui-tabs[data-indicator-ready] > .ui-tab-indicator { transition: transform var(--motion-slide) var(--ease-out), width var(--motion-slide) var(--ease-out), height var(--motion-slide) var(--ease-out), opacity var(--motion-fast) var(--ease-out); }
+/* Underline tabs: the page masthead's navigation. */
+.ui-tabs[data-variant='underline'] { flex-wrap: nowrap; gap: 24px; }
+.ui-tabs[data-variant='underline'] [role='tab'] { flex: 0 0 auto; height: var(--masthead-height); min-height: 0; padding: 0 2px; border: 0; border-radius: 0; background: transparent; color: var(--muted-foreground); font: 500 14px var(--font-sans); white-space: nowrap; transition: color var(--motion-fast) var(--ease-out); }
+.ui-tabs[data-variant='underline'] [role='tab']:hover:not(:disabled) { background: transparent; color: var(--foreground); }
+.ui-tabs[data-variant='underline'] [role='tab'][aria-selected='true'] { border-color: transparent; background: transparent; color: var(--foreground); font-weight: 650; }
+.ui-tabs[data-variant='underline'] > .ui-tab-indicator { top: auto; bottom: 0; height: 2px; border: 0; border-radius: 2px 2px 0 0; background: var(--primary); transform: translateX(var(--indicator-x, 0)); }
+.ui-tabs[data-variant='underline'] [role='tab']:focus-visible { outline-offset: -4px; }
+
+.ui-drawer { display: flex; min-width: 0; min-height: 0; flex-direction: column; width: 360px; max-width: 100%; height: 100%; border-left: 1px solid var(--border); background: var(--card); }
+.ui-drawer[hidden] { display: none; }
+/* A drawer slides in from its edge each time it is shown. */
+.ui-drawer:not([hidden]) { animation: ui-drawer-in var(--motion-slow) var(--ease-out); }
+@keyframes ui-drawer-in { from { opacity: 0; transform: translateX(16px); } }
+.ui-drawer-header { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; min-height: var(--masthead-height); padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--border); }
+.ui-drawer-header > div { min-width: 0; flex: 1; }
+.ui-drawer-header h2 { margin: 0; overflow: hidden; color: var(--foreground); font-size: var(--font-body); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ui-drawer-header p { margin: 2px 0 0; color: var(--muted-foreground); font-size: var(--font-caption); }
+.ui-drawer-body { min-height: 0; flex: 1; overflow: auto; padding: 16px; }
+
+.ui-empty-state { display: flex; min-height: 200px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; color: var(--muted-foreground); text-align: center; animation: ui-fade-up var(--motion-slow) var(--ease-out); }
+@keyframes ui-fade-up { from { opacity: 0; transform: translateY(6px); } }
+.ui-empty-state-icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 8px; border: 1px solid var(--rule-strong); border-radius: 50%; background: transparent; color: var(--primary-ink); }
+.ui-empty-state strong { color: var(--foreground); font-size: 15px; font-weight: 650; line-height: 1.4; }
+.ui-empty-state p { max-width: 360px; margin: 0; color: var(--muted-foreground); font: var(--text-caption); }
+
+/* Page masthead: title + optional hint, a short rule, then underline tabs. The bar height
+   (--masthead-height), inset (--masthead-inset) and title font are shared by every page's top bar. */
+.ui-masthead { display: flex; flex: 0 0 auto; align-items: center; gap: 16px; min-width: 0; min-height: var(--masthead-height); padding: 0 16px 0 var(--masthead-inset); border-bottom: 1px solid var(--border); background: var(--card); }
+.ui-masthead-title { display: flex; min-width: 0; flex: 0 1 auto; align-items: center; gap: 4px; }
+.ui-masthead h1 { min-width: 0; margin: 0; overflow: hidden; color: var(--foreground); font: var(--text-masthead); letter-spacing: .01em; text-overflow: ellipsis; white-space: nowrap; }
+.ui-masthead h1[tabindex='-1'] { outline: none; }
+.ui-masthead-rule { flex: 0 0 auto; width: 1px; height: 20px; background: var(--border); }
+.ui-masthead-nav { display: flex; min-width: 0; flex: 0 1 auto; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
+.ui-masthead-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-left: auto; }
+@media (max-width: 720px) {
+  .ui-masthead { flex-wrap: wrap; gap: 0 12px; padding: 12px 16px 0; }
+  .ui-masthead:not([data-nav='true']) { padding-bottom: 12px; }
+  .ui-masthead-rule { display: none; }
+  .ui-masthead-actions { order: 1; }
+  .ui-masthead-nav { order: 2; flex: 1 0 100%; }
+  .ui-masthead .ui-tabs[data-variant='underline'] [role='tab'] { height: 48px; }
+}
+
+/* Editorial devices shared by 聊天分析 and 年度报告. */
+.ui-leaders { display: grid; grid-template-columns: minmax(0, max-content) minmax(16px, 1fr) auto; align-items: baseline; gap: 8px; }
+.ui-leader { border-bottom: 1px dotted color-mix(in srgb, var(--muted-foreground) 45%, transparent); transform: translateY(-4px); }
+.ui-tick, .ui-side-note { --tick-ink: var(--primary); --tick-wash: var(--primary-soft); }
+.ui-tick[data-accent='time'], .ui-side-note[data-accent='time'] { --tick-ink: var(--accent-time-fill); --tick-wash: var(--accent-time-soft); }
+.ui-tick[data-accent='people'], .ui-side-note[data-accent='people'] { --tick-ink: var(--accent-people-fill); --tick-wash: var(--accent-people-soft); }
+.ui-tick[data-accent] { display: block; width: 16px; height: 2px; margin-bottom: 10px; background: var(--tick-ink); }
+.ui-ghost { position: absolute; color: transparent; font: 300 168px/1 var(--font-display); letter-spacing: -.04em; -webkit-text-stroke: 1px var(--rule-strong); pointer-events: none; user-select: none; }
+.ui-side-note[data-accent] { padding: 12px 16px; border-left: 2px solid var(--tick-ink); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--tick-wash); color: var(--foreground); }
+.report-num { font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* Screen-reader-only text and single-line truncation. */
+.ui-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip-path: inset(50%); white-space: nowrap; }
+.ui-truncate { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(span, strong).ui-truncate { display: inline-block; vertical-align: bottom; }
+
+.ui-status-chip { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; min-height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--muted); color: var(--muted-foreground); font-size: var(--font-caption); font-style: normal; font-weight: 500; line-height: 1; white-space: nowrap; }
+.ui-status-chip[data-tone='success'] { border-color: var(--primary-border); background: var(--primary-soft); color: var(--primary-ink); }
+.ui-status-chip[data-tone='warning'] { border-color: var(--warning-border); background: var(--warning-soft); color: var(--warning); }
+.ui-status-chip[data-tone='danger'] { border-color: var(--destructive-border); background: var(--destructive-soft); color: var(--destructive); }
+.ui-status-chip[data-tone='info'] { border-color: var(--border); background: var(--card); color: var(--info); }

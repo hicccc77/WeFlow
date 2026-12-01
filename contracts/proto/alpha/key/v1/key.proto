@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package alpha.key.v1;
+
+enum KeyAcquisitionMode {
+  KEY_ACQUISITION_MODE_UNSPECIFIED = 0;
+  KEY_ACQUISITION_MODE_AUTO = 1;
+  KEY_ACQUISITION_MODE_MEMORY_SCAN = 2;
+  KEY_ACQUISITION_MODE_RUNTIME_CAPTURE = 3;
+}
+
+enum KeyAcquisitionPhase {
+  KEY_ACQUISITION_PHASE_UNSPECIFIED = 0;
+  KEY_ACQUISITION_PHASE_DISCOVERING = 1;
+  KEY_ACQUISITION_PHASE_SCANNING = 2;
+  KEY_ACQUISITION_PHASE_CAPTURING = 3;
+  KEY_ACQUISITION_PHASE_VERIFYING = 4;
+  KEY_ACQUISITION_PHASE_SEALING = 5;
+  KEY_ACQUISITION_PHASE_COMPLETED = 6;
+}
+
+message KeyCandidateEvidence {
+  string provider = 1;
+  string locator_kind = 2;
+  bytes target_fingerprint = 3;
+  bool database_probe_succeeded = 4;
+}
+
+message ImageKeyCandidateEvidence {
+  string provider = 1;
+  bool dat_magic_verified = 2;
+  string verification = 3;
+  uint32 templates_checked = 4;
+  uint32 matching_templates = 5;
+  bytes evidence_digest = 6;
+}

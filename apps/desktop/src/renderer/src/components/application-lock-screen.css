@@ -1,0 +1,42 @@
+/* Full-window gates: application lock and required update. Tokens only. */
+.application-lock-screen { display: grid; min-height: 100%; place-items: center; padding: 32px; background: var(--background); color: var(--foreground); }
+.application-lock-card { display: flex; width: min(440px, 100%); flex-direction: column; align-items: center; gap: 8px; padding: 40px 32px 32px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); box-shadow: 0 16px 48px var(--shadow-color); text-align: center; animation: gate-card-in var(--motion-slide) var(--ease-out); }
+/* Locking (or a required update) brings the card up in place of the workspace. */
+@keyframes gate-card-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+.application-lock-card > * { margin: 0; }
+.application-lock-brand { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; color: var(--muted-foreground); font-size: var(--font-caption); font-weight: 600; letter-spacing: .04em; }
+.application-lock-icon { display: grid; width: 64px; height: 64px; place-items: center; margin-bottom: 8px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-ink); }
+.application-lock-card h1 { color: var(--foreground); font-size: 22px; font-weight: 650; }
+.application-lock-summary { color: var(--muted-foreground); font-size: 13px; line-height: 1.7; }
+.application-lock-card > p:not([class]), .application-lock-card .workflow-help { color: var(--muted-foreground); font-size: var(--font-caption); line-height: 1.7; }
+.application-lock-card [role='status'] { color: var(--primary-ink); font-size: var(--font-caption); }
+.application-lock-card .workflow-details { width: 100%; margin-top: 8px; text-align: left; }
+.application-lock-card .workflow-details summary { color: var(--muted-foreground); }
+.application-lock-error { width: 100%; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--destructive-border); border-radius: var(--radius-sm); background: var(--destructive-soft); color: var(--destructive); font-size: var(--font-caption); text-align: left; }
+.application-lock-error p { margin: 0 0 4px; }
+.application-lock-error summary { cursor: pointer; }
+.application-lock-actions { display: flex; width: 100%; flex-direction: column; gap: 8px; margin-top: 16px; }
+.application-lock-primary, .application-lock-secondary { display: inline-flex; width: 100%; min-height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer; }
+.application-lock-primary { border: 1px solid var(--primary); background: var(--primary); color: var(--primary-foreground); }
+.application-lock-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.application-lock-secondary { border: 1px solid var(--border); background: var(--card); color: var(--foreground); font-weight: 500; }
+.application-lock-secondary:hover:not(:disabled) { background: var(--muted); }
+.application-lock-primary:disabled, .application-lock-secondary:disabled { cursor: not-allowed; opacity: .5; }
+.application-lock-card > small { margin-top: 16px; color: var(--muted-foreground); font-size: var(--font-caption); line-height: 1.6; }
+.application-lock-password { display: flex; width: 100%; flex-direction: column; gap: 8px; text-align: left; }
+.application-lock-field { display: flex; flex-direction: column; gap: 6px; color: var(--foreground); font-size: 13px; font-weight: 500; }
+.application-lock-field input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); color: var(--foreground); font: 400 14px/1.4 var(--font-sans); }
+.application-lock-field input:focus { outline: none; border-color: var(--primary-border); box-shadow: 0 0 0 3px var(--focus-shadow); }
+.application-lock-field input:disabled { cursor: not-allowed; opacity: .6; }
+.application-lock-field input[aria-invalid='true'] { border-color: var(--destructive-border); }
+.application-lock-field-note { margin: 0; color: var(--muted-foreground); font-size: var(--font-caption); line-height: 1.6; }
+.application-lock-field-note[data-tone='danger'] { color: var(--destructive); }
+.application-lock-divider { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: var(--font-caption); }
+.application-lock-divider::before, .application-lock-divider::after { flex: 1; height: 1px; background: var(--border); content: ''; }
+.application-lock-link { margin-top: 12px; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted-foreground); font-size: var(--font-caption); cursor: pointer; }
+.application-lock-link:hover { color: var(--foreground); text-decoration: underline; }
+.application-lock-link:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-shadow); }
+.application-lock-reset { display: flex; flex-direction: column; gap: 10px; color: var(--foreground); font-size: 13px; line-height: 1.7; }
+.application-lock-reset p, .application-lock-reset ul { margin: 0; }
+.application-lock-reset ul { padding-left: 20px; }
+.application-lock-reset-confirm { display: flex; align-items: center; gap: 8px; margin-top: 4px; cursor: pointer; }

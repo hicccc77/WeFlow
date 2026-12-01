@@ -1,0 +1,36 @@
+{
+  "schema": "alpha.dev-cache-policy.v2",
+  "limitScope": "retained-after-task",
+  "limitBytes": 10000000000,
+  "targetBytes": 8000000000,
+  "minimumAgeHours": 0,
+  "maintenanceIntervalHours": 0,
+  "artifactRoots": [],
+  "artifactSuffixes": [
+    ".exe",
+    ".dll",
+    ".pdb",
+    ".obj",
+    ".lib",
+    ".log"
+  ],
+  "disposableFiles": [],
+  "protectedRoots": [
+    "apps/desktop/resources"
+  ],
+  "disposableRoots": [
+    "apps/desktop/build"
+  ],
+  "buildRoots": [
+    "apps/desktop/out",
+    "apps/desktop/dist",
+    "apps/desktop/release-lite"
+  ],
+  "preserve": [],
+  "cacheRoots": [
+    "apps/desktop/build",
+    "apps/desktop/out",
+    "apps/desktop/dist",
+    "apps/desktop/release-lite"
+  ]
+}

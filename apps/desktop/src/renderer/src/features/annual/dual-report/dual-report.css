@@ -1,0 +1,29 @@
+/* 双人报告 chapters. Tokens only. */
+.report-cover-pair { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+.report-cover-amp { color: var(--accent-people); font: 300 40px/1 var(--font-display); }
+
+/* 故事的开始: chat bubbles, me on the right */
+.report-first-chat-range { display: grid; gap: 8px; padding-top: 24px; border-top: 1px solid var(--border); }
+.report-first-chat-range h3 { margin: 0; }
+.report-first-chat-date { margin: 0; color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+.report-bubbles { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.report-bubbles li { display: grid; max-width: 78%; justify-items: start; gap: 4px; }
+.report-bubbles li[data-side='mine'] { justify-items: end; justify-self: end; }
+.report-bubble-meta { color: var(--muted-foreground); font: 400 11px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
+.report-bubble { padding: 8px 12px; border: 1px solid transparent; border-radius: 12px 12px 12px 4px; background: var(--muted); color: var(--foreground); font: var(--text-body); overflow-wrap: anywhere; white-space: pre-wrap; }
+.report-bubbles li[data-side='mine'] .report-bubble { border-radius: 12px 12px 4px 12px; background: var(--primary); color: var(--primary-foreground); }
+.report-bubbles li[data-side='unknown'] .report-bubble { border: 1px dashed var(--border); background: transparent; }
+
+/* 回复速度: two ruled columns */
+.report-reply-side { display: grid; min-width: 0; align-content: start; gap: 12px; }
+.report-reply-side h3 { margin: 0; }
+
+/* 常用语: three ruled columns, stacked on a narrow page */
+.report-phrase-columns { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 32px 48px; }
+.report-phrase-column { position: relative; min-width: 0; }
+.report-phrase-column + .report-phrase-column::before { content: ''; position: absolute; top: 0; bottom: 0; left: -24px; width: 1px; background: var(--border); }
+
+@container report-chapter (max-width: 640px) {
+  .report-phrase-columns { grid-template-columns: minmax(0, 1fr); }
+  .report-phrase-column + .report-phrase-column::before { top: -16px; right: 0; bottom: auto; left: 0; width: auto; height: 1px; }
+}

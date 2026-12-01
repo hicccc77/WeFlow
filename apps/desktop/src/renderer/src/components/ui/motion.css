@@ -1,0 +1,92 @@
+/* Shared motion owns only missing feedback. Feature-specific animations keep their names. */
+.ui-reveal { min-width: 0; overflow: clip; }
+[data-prompt-attachments]:empty { display: none; }
+.favorites-list:empty, .export-task-list:empty, .export-schedule-chips:empty { display: none; }
+.ui-reveal > div { min-height: 0; }
+:root [data-ui-animated] { animation: none !important; }
+dialog[data-ui-exiting] { pointer-events: none; }
+dialog[data-ui-exiting]::backdrop { animation: ui-backdrop-out 180ms ease-in both; }
+@keyframes ui-backdrop-out { to { opacity: 0; } }
+
+/* Independent scale never overwrites a virtual row's translate/transform or a popover's positioning. */
+:where(button, [role='button'], summary, input, textarea, select) {
+  transition: background-color var(--motion-fast, 140ms) ease, color var(--motion-fast, 140ms) ease,
+    border-color var(--motion-fast, 140ms) ease, box-shadow var(--motion-fast, 140ms) ease, opacity 140ms ease;
+}
+:root :is(.chat-search-group, .chat-search-all, .conversation-search-hit, .chat-search-hit,
+  .moments-friend-row, .moment-media-tile > img, .moment-avatar,
+  .favorite-avatar, .favorite-type-chips button, .favorite-more,
+  .chat-summary-periods button, .chat-summary-styles button, .group-members-list li,
+  .group-member-export-formats button, .contact-export-pills label, .contact-export-formats label,
+  .pm-picker-accounts button, .pm-pick-list label, .footprint-event,
+  .theme-option, .voice-model-option, .type-browse-row, .record-row-main) {
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease,
+    box-shadow 150ms ease, opacity 150ms ease;
+}
+
+/* Large surfaces 12px, selectable rows 8px, small controls 6–8px. No extra card backgrounds. */
+:root :is(.chat-search-group, .chat-search-all, .conversation-search-hit, .chat-search-hit,
+  .details-entry, .contact-group-tile, .moments-friend-row, .record-row,
+  .st-list > li, .st-stat, .theme-option, .voice-model-option, .pm-history-list button,
+  .pm-picker-accounts button, .pm-pick-list label, .annual-picker-row) { border-radius: 8px; }
+:root :is(.moment-media-tile, .moment-channels-cover, .type-browse-tile) { border-radius: 8px; }
+:root :is(.export-table, .voice-gpu-runtime, .voice-runtime, .pm-banner, .pm-feature,
+  .pm-hero, .pm-locked, .pm-step, .pm-fieldset, .pm-run, .pm-files, .pm-history-list,
+  .pm-picked-account, .annual-report-option, .journey-story, .journey-dual) { border-radius: 12px; }
+:root :is(.st-notice, .records-banner, .contact-profile-note, .contact-announcement,
+  .analytics-notice, .analytics-error, .contacts-error, .workflow-error, .detail-workflow-error) { border-radius: 8px; }
+:root .setup-header .appearance-quick-switch { border-radius: 10px; }
+:root :is(.ui-drawer, .moments-side-panel.is-overlay) { border-radius: 12px 0 0 12px; overflow: clip; }
+
+/* Display transitions keep a closing dock's space until its short exit finishes. */
+:root :is(.ui-drawer, .moments-side-panel) {
+  animation: none;
+  opacity: 1; translate: 0;
+  transition: opacity 180ms ease, translate 220ms var(--ease-out), display 220ms allow-discrete;
+}
+:root :is(.ui-drawer, .moments-side-panel)[hidden] { opacity: 0; translate: 14px 0; display: none; pointer-events: none; }
+@starting-style {
+  :root :is(.ui-drawer, .moments-side-panel):not([hidden]) { opacity: 0; translate: 14px 0; }
+}
+
+/* Mount once per meaningful item, never on virtual slots or streamed text tokens. */
+:root :is(.chat-search-suggestions, .chat-search-filter-popup, .moments-calendar-popover,
+  [data-ui-enter], .contact-profile, .moment-card, .favorite-item, .favorite-card-row, .favorite-card, .favorite-block, .favorite-filters,
+  .moment-interactions, .moments-error, .moments-author-strip, .favorite-note, .favorites-error,
+  .record-row, .records-banner, .record-post-snippet, .contact-members-panel, .footprint-days, .footprint-list,
+  .contact-verifications > li, .contact-export-result, .contact-export-alert,
+  .export-dialog-scope, .export-schedule-editor, .pm-run, .pm-step-body,
+  .mutation-receipt, .mutation-error, .mutation-pending, .resource-maintenance-status,
+  .voice-transcript-message-action > p, .voice-transcript-message-error,
+  .chat-summary-record, .chat-summary-notice, .reply-task-warning,
+  .workflow-result, .workflow-error, .detail-workflow-state, .detail-workflow-error,
+  .detail-workflow-record, .retained-record, .retention-results,
+  .page-load-failure,
+  .portal-window-content, .chat-search-window) {
+  animation: ui-content-in 200ms var(--ease-out, ease-out) both;
+}
+@keyframes ui-content-in { from { opacity: 0; translate: 0 5px; } to { opacity: 1; translate: 0; } }
+:root :is(.contact-copy, .details-copy, .record-copy, .message-info-copy) > svg:not(.spin) { animation: ui-action-icon-in 160ms ease-out; }
+@keyframes ui-action-icon-in { from { opacity: .3; scale: .9; } to { opacity: 1; scale: 1; } }
+
+/* Data geometry changes without count-up numbers or changing the actual data. */
+:root :is(.chart-bar, .chart-paired-fill, .chart-bar-list-fill, .chart-series-bar,
+  .chart-split-track > span, .storage-bar > span, .report-split > span, .aggregate-split > span) {
+  transition: width 240ms var(--ease-out), height 240ms var(--ease-out), flex-grow 240ms var(--ease-out),
+    opacity 140ms ease, fill 140ms ease, background-color 140ms ease;
+}
+:root :is(.chart-word, .chart-sparkline, .chart-donut-body, .chart-series, .chart-paired, .chart-bar-list) {
+  animation: ui-content-in 220ms var(--ease-out) both;
+}
+:root .chart-donut-slice { transition: stroke-dasharray 240ms var(--ease-out), stroke-dashoffset 240ms var(--ease-out), stroke-width 140ms ease, opacity 140ms ease; }
+:root .chart-word, :root .chart-word tspan { transition: x 240ms var(--ease-out), y 240ms var(--ease-out), font-size 240ms var(--ease-out), fill 140ms ease, opacity 140ms ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root *, :root *::before, :root *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}
+:root[data-report-exporting='true'] :is(.chart, .chart *) { animation: none !important; transition: none !important; }
+:root[data-report-exporting='true'] [data-ui-animated]:not([inert]) { opacity: 1 !important; transform: none !important; translate: none !important; scale: none !important; }
+:root[data-report-exporting='true'] .ui-reveal:not([inert]) { height: auto !important; }

@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package alpha.transport.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/engine/v1/engine.proto";
+import "alpha/engine/v1/integration.proto";
+
+message EngineClientFrame {
+  uint64 request_id = 1;
+  oneof request {
+    alpha.engine.v1.CreateIntegrationApplicationRequest create_integration_application = 150;
+    alpha.engine.v1.ListIntegrationApplicationsRequest list_integration_applications = 151;
+    alpha.engine.v1.AuthenticateIntegrationApplicationRequest authenticate_integration_application = 152;
+    alpha.engine.v1.RevokeIntegrationApplicationRequest revoke_integration_application = 153;
+    alpha.engine.v1.CallIntegrationRequest call_integration = 154;
+    alpha.engine.v1.HelloRequest hello = 10;
+    alpha.engine.v1.GetCapabilitiesRequest get_capabilities = 11;
+    alpha.engine.v1.ListAccountsRequest list_accounts = 12;
+    alpha.engine.v1.SelectAccountRequest select_account = 13;
+    alpha.engine.v1.ListConversationsRequest list_conversations = 14;
+    alpha.engine.v1.ListMessagesRequest list_messages = 15;
+    alpha.engine.v1.ExportConversationRequest export_conversation = 16;
+    alpha.engine.v1.SearchMessagesRequest search_messages = 17;
+    alpha.engine.v1.DiscoverAccountsRequest discover_accounts = 29;
+    alpha.engine.v1.ImportDatabaseKeyRequest import_database_key = 30;
+    alpha.engine.v1.ContactsRequest list_contacts = 42;
+    alpha.engine.v1.GetApplicationLockStatusRequest get_application_lock_status = 48;
+    alpha.engine.v1.UnlockApplicationRequest unlock_application = 50;
+    alpha.engine.v1.GetImageMediaStatusRequest get_image_media_status = 52;
+    alpha.engine.v1.ConfigureImageKeyRequest configure_image_key = 53;
+    alpha.engine.v1.ClearImageKeyRequest clear_image_key = 54;
+    alpha.engine.v1.AcquireDatabaseKeyRequest acquire_database_key = 69;
+    alpha.engine.v1.WatchDatabaseKeyAcquisitionRequest watch_database_key_acquisition = 129;
+    alpha.engine.v1.RemoveAccountRequest remove_account = 70;
+    alpha.engine.v1.ListChatExportSchedulesRequest list_chat_export_schedules = 89;
+    alpha.engine.v1.GetChatExportScheduleRequest get_chat_export_schedule = 90;
+    alpha.engine.v1.SaveChatExportScheduleRequest save_chat_export_schedule = 91;
+    alpha.engine.v1.DeleteChatExportScheduleRequest delete_chat_export_schedule = 92;
+    alpha.engine.v1.RunChatExportScheduleNowRequest run_chat_export_schedule_now = 93;
+    alpha.engine.v1.ListChatExportRunsRequest list_chat_export_runs = 94;
+    alpha.engine.v1.GetChatExportRunRequest get_chat_export_run = 95;
+    alpha.engine.v1.ListChatExportAttemptsRequest list_chat_export_attempts = 96;
+    alpha.engine.v1.GetChatExportAttemptRequest get_chat_export_attempt = 97;
+    alpha.engine.v1.RetryChatExportAttemptRequest retry_chat_export_attempt = 98;
+    alpha.engine.v1.ReadAccountDataKeyRequest read_account_data_key = 108;
+    alpha.engine.v1.StartAggregateAnalysisRequest start_aggregate_analysis = 110;
+    alpha.engine.v1.WatchAggregateAnalysisRequest watch_aggregate_analysis = 111;
+    alpha.engine.v1.CancelAggregateAnalysisRequest cancel_aggregate_analysis = 112;
+    alpha.engine.v1.GetChatExportStatsRequest get_chat_export_stats = 120;
+    alpha.engine.v1.GetChatExportCapabilitiesRequest get_chat_export_capabilities = 121;
+    alpha.engine.v1.StartChatExportRequest start_chat_export = 122;
+    alpha.engine.v1.ListChatExportsRequest list_chat_exports = 123;
+    alpha.engine.v1.WatchChatExportRequest watch_chat_export = 124;
+    alpha.engine.v1.CancelChatExportRequest cancel_chat_export = 125;
+    alpha.engine.v1.ResetApplicationLockRequest reset_application_lock = 132;
+    alpha.engine.v1.GetFirstLaunchNoticeStatusRequest get_first_launch_notice_status = 155;
+    alpha.engine.v1.AcceptFirstLaunchNoticeRequest accept_first_launch_notice = 156;
+  }
+}
+
+message EngineServerFrame {
+  uint64 request_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+  oneof response {
+    alpha.engine.v1.CreateIntegrationApplicationResponse create_integration_application = 150;
+    alpha.engine.v1.ListIntegrationApplicationsResponse list_integration_applications = 151;
+    alpha.engine.v1.AuthenticateIntegrationApplicationResponse authenticate_integration_application = 152;
+    alpha.engine.v1.RevokeIntegrationApplicationResponse revoke_integration_application = 153;
+    alpha.engine.v1.CallIntegrationResponse call_integration = 154;
+    alpha.engine.v1.HelloResponse hello = 10;
+    alpha.engine.v1.GetCapabilitiesResponse get_capabilities = 11;
+    alpha.engine.v1.ListAccountsResponse list_accounts = 12;
+    alpha.engine.v1.SelectAccountResponse select_account = 13;
+    alpha.engine.v1.ListConversationsResponse list_conversations = 14;
+    alpha.engine.v1.ListMessagesResponse list_messages = 15;
+    alpha.engine.v1.ExportConversationResponse export_conversation = 16;
+    alpha.engine.v1.SearchMessagesResponse search_messages = 17;
+    alpha.engine.v1.DiscoverAccountsResponse discover_accounts = 29;
+    alpha.engine.v1.ImportDatabaseKeyResponse import_database_key = 30;
+    alpha.engine.v1.ContactsResponse list_contacts = 42;
+    alpha.engine.v1.GetApplicationLockStatusResponse get_application_lock_status = 48;
+    alpha.engine.v1.UnlockApplicationResponse unlock_application = 50;
+    alpha.engine.v1.GetImageMediaStatusResponse get_image_media_status = 52;
+    alpha.engine.v1.ConfigureImageKeyResponse configure_image_key = 53;
+    alpha.engine.v1.ClearImageKeyResponse clear_image_key = 54;
+    alpha.engine.v1.AcquireDatabaseKeyResponse acquire_database_key = 69;
+    alpha.engine.v1.WatchDatabaseKeyAcquisitionResponse watch_database_key_acquisition = 129;
+    alpha.engine.v1.RemoveAccountResponse remove_account = 70;
+    alpha.engine.v1.ListChatExportSchedulesResponse list_chat_export_schedules = 89;
+    alpha.engine.v1.ChatExportSchedulePlan get_chat_export_schedule = 90;
+    alpha.engine.v1.ChatExportSchedulePlan save_chat_export_schedule = 91;
+    alpha.engine.v1.DeleteChatExportScheduleResponse delete_chat_export_schedule = 92;
+    alpha.engine.v1.RunChatExportScheduleNowResponse run_chat_export_schedule_now = 93;
+    alpha.engine.v1.ListChatExportRunsResponse list_chat_export_runs = 94;
+    alpha.engine.v1.ChatExportRunRecord get_chat_export_run = 95;
+    alpha.engine.v1.ListChatExportAttemptsResponse list_chat_export_attempts = 96;
+    alpha.engine.v1.ChatExportAttemptRecord get_chat_export_attempt = 97;
+    alpha.engine.v1.ChatExportAttemptRecord retry_chat_export_attempt = 98;
+    alpha.engine.v1.ReadAccountDataKeyResponse read_account_data_key = 108;
+    alpha.engine.v1.StartAggregateAnalysisResponse start_aggregate_analysis = 110;
+    alpha.engine.v1.WatchAggregateAnalysisResponse watch_aggregate_analysis = 111;
+    alpha.engine.v1.CancelAggregateAnalysisResponse cancel_aggregate_analysis = 112;
+    alpha.engine.v1.GetChatExportStatsResponse get_chat_export_stats = 120;
+    alpha.engine.v1.GetChatExportCapabilitiesResponse get_chat_export_capabilities = 121;
+    alpha.engine.v1.StartChatExportResponse start_chat_export = 122;
+    alpha.engine.v1.ListChatExportsResponse list_chat_exports = 123;
+    alpha.engine.v1.ChatExportJobSnapshot watch_chat_export = 124;
+    alpha.engine.v1.CancelChatExportResponse cancel_chat_export = 125;
+    alpha.engine.v1.ResetApplicationLockResponse reset_application_lock = 132;
+    alpha.engine.v1.GetFirstLaunchNoticeStatusResponse get_first_launch_notice_status = 155;
+    alpha.engine.v1.AcceptFirstLaunchNoticeResponse accept_first_launch_notice = 156;
+  }
+}

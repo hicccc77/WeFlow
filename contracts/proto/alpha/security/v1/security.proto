@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package alpha.security.v1;
+
+import "alpha/common/v1/common.proto";
+
+enum ApplicationLockAvailability {
+  APPLICATION_LOCK_AVAILABILITY_UNSPECIFIED = 0;
+  APPLICATION_LOCK_AVAILABILITY_UNSUPPORTED_PLATFORM = 1;
+  APPLICATION_LOCK_AVAILABILITY_PROVIDER_UNAVAILABLE = 2;
+  APPLICATION_LOCK_AVAILABILITY_NOT_PROVISIONED = 3;
+  APPLICATION_LOCK_AVAILABILITY_READY = 4;
+  APPLICATION_LOCK_AVAILABILITY_INCONSISTENT = 5;
+}
+
+enum ApplicationLockHardwareProtection {
+  APPLICATION_LOCK_HARDWARE_PROTECTION_UNSPECIFIED = 0;
+  APPLICATION_LOCK_HARDWARE_PROTECTION_SOFTWARE_BACKED = 1;
+  APPLICATION_LOCK_HARDWARE_PROTECTION_HARDWARE_BACKED = 2;
+}
+
+message ApplicationLockStatus {
+  bool detected = 1;
+  bool usable = 2;
+  bool enabled = 3;
+  bool verified = 4;
+  bool locked = 5;
+  ApplicationLockAvailability availability = 6;
+  ApplicationLockHardwareProtection hardware_protection = 7;
+  string provider = 8;
+  string error_code = 9;
+
+  bool hello_configured = 10;
+
+  bool hello_available = 11;
+  bool password_configured = 12;
+
+  uint64 password_retry_after_ms = 13;
+  uint32 password_failed_attempts = 14;
+}
+
+message FeatureGrant {
+  string feature_code = 1;
+  alpha.common.v1.ScalarValue limit = 2;
+  int64 valid_until_unix_ms = 3;
+}
+
+message EntitlementSnapshot {
+  string product_id = 1;
+  string installation_id = 2;
+  repeated FeatureGrant grants = 3;
+  uint64 lease_sequence = 4;
+  uint32 policy_version = 5;
+  bytes grant_digest = 6;
+  int64 valid_until_unix_ms = 7;
+  bool in_offline_grace = 8;
+}

@@ -1,0 +1,813 @@
+syntax = "proto3";
+
+package alpha.engine.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/key/v1/key.proto";
+import "alpha/native/v1/native.proto";
+import "alpha/security/v1/security.proto";
+
+message HelloRequest {
+  alpha.common.v1.ProtocolVersion protocol = 1;
+  string desktop_version = 2;
+  string desktop_build_id = 3;
+  bytes client_nonce = 4;
+  bytes bootstrap_proof = 5;
+}
+
+message ComponentVersion {
+  string component = 1;
+  string version = 2;
+  string build_id = 3;
+  uint32 protocol_major = 4;
+  uint32 protocol_minor = 5;
+}
+
+message HelloResponse {
+  alpha.common.v1.ProtocolVersion negotiated_protocol = 1;
+  repeated ComponentVersion components = 2;
+  bytes server_nonce = 3;
+  repeated uint32 supported_method_ids = 4;
+  bool supports_export_time_range = 5;
+}
+
+message GetApplicationLockStatusRequest {}
+
+message GetApplicationLockStatusResponse {
+  alpha.security.v1.ApplicationLockStatus status = 1;
+}
+
+message GetFirstLaunchNoticeStatusRequest {
+  string copy_digest = 1;
+}
+
+message GetFirstLaunchNoticeStatusResponse {
+  bool accepted = 1;
+  uint64 remaining_ms = 2;
+  uint64 min_read_ms = 3;
+}
+
+message AcceptFirstLaunchNoticeRequest {
+  string copy_digest = 1;
+}
+
+message AcceptFirstLaunchNoticeResponse {
+  bool accepted = 1;
+  uint64 remaining_ms = 2;
+  uint64 min_read_ms = 3;
+}
+
+message UnlockApplicationRequest {
+
+  uint64 owner_window_handle = 1;
+
+  bytes password = 2;
+}
+
+message UnlockApplicationResponse {
+  alpha.security.v1.ApplicationLockStatus status = 1;
+}
+
+message ResetApplicationLockRequest {
+
+  string confirmation = 1;
+}
+
+message ResetApplicationLockResponse {
+  alpha.security.v1.ApplicationLockStatus status = 1;
+  repeated string removed_account_ids = 2;
+
+  repeated string remaining_account_ids = 3;
+}
+
+enum ImageKeyConfigureMode {
+  IMAGE_KEY_CONFIGURE_MODE_UNSPECIFIED = 0;
+  IMAGE_KEY_CONFIGURE_MODE_AUTO = 1;
+  IMAGE_KEY_CONFIGURE_MODE_MANUAL = 2;
+
+  IMAGE_KEY_CONFIGURE_MODE_MEMORY = 3;
+}
+
+message ImageMediaStatus {
+  bool detected = 1;
+  bool usable = 2;
+  bool enabled = 3;
+  bool verified = 4;
+  bool automatic_supported = 5;
+  string provider = 6;
+  string sample_uri = 7;
+  string error_code = 8;
+
+  bool memory_scan_supported = 9;
+}
+
+message GetImageMediaStatusRequest {
+  string account_id = 1;
+  bool verify_sample = 2;
+}
+
+message GetImageMediaStatusResponse {
+  ImageMediaStatus status = 1;
+}
+
+message ConfigureImageKeyRequest {
+  string account_id = 1;
+  ImageKeyConfigureMode mode = 2;
+  uint32 xor_key = 3;
+  bytes aes_key = 4;
+}
+
+message ConfigureImageKeyResponse {
+  ImageMediaStatus status = 1;
+  alpha.key.v1.ImageKeyCandidateEvidence evidence = 2;
+}
+
+message ClearImageKeyRequest {
+  string account_id = 1;
+}
+
+message ClearImageKeyResponse {
+  ImageMediaStatus status = 1;
+}
+
+message PageRequest {
+  uint32 page_size = 1;
+  bytes cursor = 2;
+}
+
+message ListAccountsRequest {}
+
+message DiscoverAccountsRequest {
+  string source_location = 1;
+}
+
+enum AccountState {
+  ACCOUNT_STATE_UNSPECIFIED = 0;
+  ACCOUNT_STATE_DISCOVERED = 1;
+  ACCOUNT_STATE_READY = 2;
+  ACCOUNT_STATE_LOCKED = 3;
+  ACCOUNT_STATE_DEGRADED = 4;
+  ACCOUNT_STATE_DISABLED = 5;
+}
+
+enum AccountHandleState {
+  ACCOUNT_HANDLE_STATE_UNSPECIFIED = 0;
+  ACCOUNT_HANDLE_STATE_INACTIVE = 1;
+  ACCOUNT_HANDLE_STATE_WAITING_FOR_PROBE = 2;
+  ACCOUNT_HANDLE_STATE_WAITING_FOR_KEY = 3;
+  ACCOUNT_HANDLE_STATE_OPEN = 4;
+  ACCOUNT_HANDLE_STATE_ERROR = 5;
+}
+
+message Account {
+  string id = 1;
+  string source_profile = 2;
+  string subject_id = 3;
+  string display_name = 4;
+  string avatar_uri = 5;
+  repeated string capabilities = 6;
+  string schema_profile = 7;
+  AccountState state = 8;
+
+  uint64 handle_generation = 9;
+  optional int64 last_probe_at_unix_ms = 10;
+  string last_error_code = 11;
+  bool selected = 12;
+  AccountHandleState handle_state = 13;
+
+  uint64 active_handle_generation = 14;
+  string handle_error_code = 15;
+  bool detected = 16;
+  bool usable = 17;
+  bool enabled = 18;
+  bool verified = 19;
+  bool ready = 20;
+
+  string data_source_path = 21;
+
+  bool removal_pending = 22;
+}
+
+message ListAccountsResponse {
+  repeated Account accounts = 1;
+  string selected_account_id = 2;
+}
+
+message DiscoverAccountsResponse {
+  repeated Account accounts = 1;
+  string selected_account_id = 2;
+}
+
+message ImportDatabaseKeyRequest {
+  string account_id = 1;
+  bytes database_key = 2;
+}
+
+message ImportDatabaseKeyResponse {
+  Account account = 1;
+}
+
+message ReadAccountDataKeyRequest {
+  string account_id = 1;
+  string key_kind = 2;
+  uint64 account_generation = 3;
+}
+
+message ReadAccountDataKeyResponse {
+  string account_id = 1;
+  string key_kind = 2;
+  uint64 account_generation = 3;
+  string encoding = 4;
+  string value = 5;
+}
+
+message AcquireDatabaseKeyRequest {
+  string account_id = 1;
+  uint32 process_id = 2;
+  alpha.key.v1.KeyAcquisitionMode mode = 3;
+  uint32 timeout_seconds = 4;
+}
+
+message AcquireDatabaseKeyResponse {
+  Account account = 1;
+  alpha.key.v1.KeyCandidateEvidence evidence = 2;
+}
+
+message WatchDatabaseKeyAcquisitionRequest {
+  string account_id = 1;
+  uint64 after_event_seq = 2;
+}
+
+message DatabaseKeyAcquisitionEvent {
+  uint64 event_seq = 1;
+  alpha.key.v1.KeyAcquisitionPhase phase = 2;
+  uint32 completed_steps = 3;
+  uint32 total_steps = 4;
+  string message_key = 5;
+  bool terminal = 6;
+  string error_code = 7;
+}
+
+message WatchDatabaseKeyAcquisitionResponse {
+  bool active = 1;
+  repeated DatabaseKeyAcquisitionEvent events = 2;
+  uint64 last_event_seq = 3;
+}
+
+message SelectAccountRequest {
+  string account_id = 1;
+}
+
+message SelectAccountResponse {
+  Account account = 1;
+  string previous_account_id = 2;
+}
+
+message RemoveAccountRequest {
+  string account_id = 1;
+
+  bool allow_unfinished = 2;
+}
+
+message RemoveAccountResponse {
+  bool removed = 1;
+  string selected_account_id = 2;
+  bool confirmation_required = 3;
+  uint32 pending_operations = 4;
+  bool recovery_retained = 5;
+}
+
+enum ConversationKind {
+  CONVERSATION_KIND_UNSPECIFIED = 0;
+  CONVERSATION_KIND_DIRECT = 1;
+  CONVERSATION_KIND_GROUP = 2;
+  CONVERSATION_KIND_OFFICIAL = 3;
+  CONVERSATION_KIND_SYSTEM = 4;
+}
+
+enum OfficialAccountKind {
+  OFFICIAL_ACCOUNT_KIND_UNSPECIFIED = 0;
+  OFFICIAL_ACCOUNT_KIND_SUBSCRIPTION = 1;
+  OFFICIAL_ACCOUNT_KIND_SERVICE = 2;
+  OFFICIAL_ACCOUNT_KIND_ENTERPRISE = 3;
+}
+
+message ListConversationsRequest {
+  string account_id = 1;
+  PageRequest page = 2;
+}
+
+message Conversation {
+  string id = 1;
+  string account_id = 2;
+  ConversationKind kind = 3;
+  string display_name = 4;
+  string avatar_uri = 5;
+  int64 last_activity_unix_ms = 6;
+  string preview = 7;
+
+  optional int64 sort_timestamp = 8;
+
+  optional bool is_folded = 9;
+  optional bool is_pinned = 10;
+
+  OfficialAccountKind official_account_kind = 11;
+  optional uint32 unread_count = 12;
+  optional bool is_muted = 13;
+}
+
+message ListConversationsResponse {
+  repeated Conversation items = 1;
+  bytes next_cursor = 2;
+
+  optional uint32 total_count = 3;
+}
+
+message ListMessagesRequest {
+  string account_id = 1;
+  string conversation_id = 2;
+  PageRequest page = 3;
+  bool ascending = 4;
+
+  optional int64 after_unix_ms = 5;
+
+  optional bool defer_media = 6;
+
+  optional int64 before_unix_ms = 7;
+}
+
+enum MessageDirection {
+  MESSAGE_DIRECTION_UNSPECIFIED = 0;
+  MESSAGE_DIRECTION_INBOUND = 1;
+  MESSAGE_DIRECTION_OUTBOUND = 2;
+  MESSAGE_DIRECTION_SYSTEM = 3;
+}
+
+message MessageRef {
+  string kind = 1;
+  string id = 2;
+  string uri = 3;
+  string mime_type = 4;
+
+  string rendition = 5;
+}
+
+message Message {
+  string id = 1;
+  string conversation_id = 2;
+  string source_id = 3;
+  int64 sent_at_unix_ms = 4;
+  MessageDirection direction = 5;
+  string kind = 6;
+  string text = 7;
+  repeated MessageRef refs = 8;
+  int32 local_id = 9;
+  int64 server_id = 10;
+  string voice_transcript = 11;
+
+  string sender_id = 12;
+
+  string platform_message_id = 13;
+
+  uint64 source_type = 14;
+
+  string mutation_locator = 15;
+  string media_resolve_token = 16;
+
+  bytes display_json = 17;
+
+  repeated string media_md5s = 18;
+  optional uint64 media_size_bytes = 19;
+  string record_attach_id = 20;
+
+  string source_token = 21;
+}
+
+message ListMessagesResponse {
+  repeated Message items = 1;
+  bytes next_cursor = 2;
+
+  optional int64 applied_after_unix_ms = 3;
+  optional int64 applied_before_unix_ms = 4;
+}
+
+message SearchMessagesRequest {
+  string account_id = 1;
+  string query = 2;
+  string conversation_id = 3;
+  PageRequest page = 4;
+  bool ascending = 5;
+  bool group_by_conversation = 6;
+  string sender_id = 7;
+  optional int64 from_unix_ms = 8;
+  optional int64 to_unix_ms = 9;
+}
+
+message SearchResult {
+  string id = 1;
+  string account_id = 2;
+  string conversation_id = 3;
+  int64 sent_at_unix_ms = 4;
+  string sender_id = 5;
+  string text = 6;
+  uint64 source_type = 7;
+
+  bool exact_identity = 8;
+
+  uint64 match_count = 9;
+}
+
+message SearchMessagesResponse {
+  repeated SearchResult items = 1;
+  bytes next_cursor = 2;
+}
+
+message ExportConversationRequest {
+  string account_id = 1;
+  string conversation_id = 2;
+
+  string format = 3;
+  string destination_path = 4;
+  PageRequest page = 5;
+
+  bool include_media = 6;
+
+  optional int64 start_time_unix_ms = 7;
+  optional int64 end_time_unix_ms = 8;
+}
+
+message ExportConversationResponse {
+  string destination_path = 1;
+  string format = 2;
+  uint32 item_count = 3;
+  string media_manifest_path = 4;
+  uint32 media_included = 5;
+  uint32 media_failed = 6;
+}
+
+enum AggregateAnalysisScope {
+  AGGREGATE_ANALYSIS_SCOPE_UNSPECIFIED = 0;
+  AGGREGATE_ANALYSIS_SCOPE_PRIVATE_CHATS = 1;
+  AGGREGATE_ANALYSIS_SCOPE_GROUP_CHAT = 2;
+
+  AGGREGATE_ANALYSIS_SCOPE_ANNUAL_REPORT = 3;
+
+  AGGREGATE_ANALYSIS_SCOPE_DUAL_REPORT = 4;
+
+  AGGREGATE_ANALYSIS_SCOPE_MENTIONS = 5;
+
+  AGGREGATE_ANALYSIS_SCOPE_FOOTPRINT = 6;
+}
+
+enum AggregateAnalysisState {
+  AGGREGATE_ANALYSIS_STATE_UNSPECIFIED = 0;
+  AGGREGATE_ANALYSIS_STATE_RUNNING = 1;
+  AGGREGATE_ANALYSIS_STATE_COMPLETED = 2;
+  AGGREGATE_ANALYSIS_STATE_FAILED = 3;
+  AGGREGATE_ANALYSIS_STATE_CANCELED = 4;
+}
+
+message StartAggregateAnalysisRequest {
+  string account_id = 1;
+  AggregateAnalysisScope scope = 2;
+
+  string conversation_id = 3;
+
+  repeated string excluded_conversation_ids = 4;
+
+  optional int64 from_unix_ms = 5;
+  optional int64 to_unix_ms = 6;
+
+  optional int32 utc_offset_minutes = 7;
+}
+
+message StartAggregateAnalysisResponse {
+  string analysis_id = 1;
+  uint32 conversations_total = 2;
+  uint64 expires_at_unix_ms = 3;
+}
+
+message WatchAggregateAnalysisRequest {
+  string analysis_id = 1;
+}
+
+message WatchAggregateAnalysisResponse {
+  string analysis_id = 1;
+  AggregateAnalysisState state = 2;
+  uint32 conversations_done = 3;
+  uint32 conversations_total = 4;
+  uint32 conversations_failed = 5;
+
+  bytes report_json = 6;
+
+  string error_code = 7;
+}
+
+message CancelAggregateAnalysisRequest {
+  string analysis_id = 1;
+}
+
+message CancelAggregateAnalysisResponse {
+  bool canceled = 1;
+}
+
+message ContactsRequest {
+  string account_id = 1;
+  string query = 2;
+  uint32 limit = 3;
+  uint32 offset = 4;
+  bool ascending = 5;
+  alpha.native.v1.ContactDirectoryFilter directory = 6;
+
+  alpha.native.v1.ContactLookup lookup = 7;
+}
+
+message ContactsResponse {
+  alpha.native.v1.ListContactsResponse response = 1;
+}
+
+message GetCapabilitiesRequest {}
+
+message GetCapabilitiesResponse {
+  alpha.security.v1.EntitlementSnapshot entitlements = 1;
+}
+
+message ChatExportSchedulePlan {
+  string account_id = 1;
+  string schedule_id = 2;
+  string conversation_id = 3;
+  repeated string formats = 4;
+  bool include_media = 5;
+  uint64 interval_seconds = 6;
+  uint64 lookback_seconds = 7;
+  int64 next_run_unix_ms = 8;
+  bool enabled = 9;
+  int64 created_at_unix_ms = 10;
+  int64 updated_at_unix_ms = 11;
+
+  repeated string conversation_ids = 12;
+
+  ChatExportScheduleOptions options = 13;
+
+  optional int64 stop_at_unix_ms = 14;
+
+  uint32 max_runs = 15;
+
+  uint32 success_count = 16;
+
+  optional int64 last_success_unix_ms = 17;
+}
+
+message ChatExportScheduleOptions {
+
+  string output_directory = 1;
+  string output_layout = 2;
+  string conflict_policy = 3;
+  string display_name_preference = 4;
+  repeated string xlsx_columns = 5;
+  bool avatars = 6;
+
+  repeated string message_types = 7;
+  repeated string media_kinds = 8;
+  bool voice_transcripts = 9;
+
+  string range_mode = 10;
+}
+
+enum ChatExportScheduleWriteMode {
+  CHAT_EXPORT_SCHEDULE_WRITE_MODE_UNSPECIFIED = 0;
+  CHAT_EXPORT_SCHEDULE_WRITE_MODE_CREATE = 1;
+  CHAT_EXPORT_SCHEDULE_WRITE_MODE_REPLACE = 2;
+}
+
+message ListChatExportSchedulesRequest { string account_id = 1; bool include_disabled = 2; uint32 limit = 3; }
+
+message ListChatExportSchedulesResponse { repeated ChatExportSchedulePlan plans = 1; bool truncated = 2; }
+
+message GetChatExportScheduleRequest { string account_id = 1; string schedule_id = 2; }
+
+message SaveChatExportScheduleRequest {
+  ChatExportSchedulePlan plan = 1;
+  ChatExportScheduleWriteMode mode = 2;
+  int64 expected_updated_at_unix_ms = 3;
+}
+
+message DeleteChatExportScheduleRequest { string account_id = 1; string schedule_id = 2; int64 expected_updated_at_unix_ms = 3; }
+
+message DeleteChatExportScheduleResponse { string account_id = 1; string schedule_id = 2; bool deleted = 3; }
+
+message RunChatExportScheduleNowRequest { string account_id = 1; string schedule_id = 2; int64 expected_updated_at_unix_ms = 3; }
+
+message RunChatExportScheduleNowResponse { ChatExportSchedulePlan plan = 1; string outcome = 2; }
+
+message ChatExportRunRecord {
+  string account_id = 1;
+  string schedule_id = 2;
+  string run_id = 3;
+  string conversation_id = 4;
+  string state = 5;
+  int64 created_at_unix_ms = 6;
+  int64 updated_at_unix_ms = 7;
+  optional int64 finished_at_unix_ms = 8;
+  uint32 artifact_count = 9;
+}
+
+message ListChatExportRunsRequest { string account_id = 1; string schedule_id = 2; uint32 limit = 3; }
+
+message ListChatExportRunsResponse { repeated ChatExportRunRecord records = 1; bool truncated = 2; }
+
+message GetChatExportRunRequest { string account_id = 1; string run_id = 2; }
+
+message ChatExportAttemptRecord {
+  string account_id = 1;
+  string schedule_id = 2;
+  string attempt_id = 3;
+  string conversation_id = 4;
+  int64 occurrence_unix_ms = 5;
+  string state = 6;
+  string reason_code = 7;
+  string run_id = 8;
+  uint32 preparation_count = 9;
+  uint64 revision = 10;
+  int64 created_at_unix_ms = 11;
+  int64 updated_at_unix_ms = 12;
+
+  bool export_center = 13;
+}
+
+message ListChatExportAttemptsRequest { string account_id = 1; string schedule_id = 2; uint32 limit = 3; }
+
+message ListChatExportAttemptsResponse { repeated ChatExportAttemptRecord records = 1; bool truncated = 2; }
+
+message GetChatExportAttemptRequest { string account_id = 1; string attempt_id = 2; }
+
+message RetryChatExportAttemptRequest { string account_id = 1; string attempt_id = 2; uint64 expected_revision = 3; }
+
+message GetChatExportStatsRequest {
+  string account_id = 1;
+
+  repeated string conversation_ids = 2;
+
+  bool refresh = 3;
+}
+
+message ChatExportCategoryCount {
+  string category = 1;
+  uint64 count = 2;
+}
+
+message ChatExportConversationStats {
+  string conversation_id = 1;
+
+  uint64 total = 2;
+  repeated ChatExportCategoryCount counts = 3;
+
+  int64 first_message_unix_ms = 4;
+  int64 last_message_unix_ms = 5;
+}
+
+message GetChatExportStatsResponse {
+  repeated ChatExportConversationStats items = 1;
+
+  repeated string failed_conversation_ids = 2;
+}
+
+message GetChatExportCapabilitiesRequest {}
+
+message GetChatExportCapabilitiesResponse {
+  repeated string message_types = 1;
+  repeated string media_kinds = 2;
+  bool voice_transcripts = 3;
+  uint32 max_conversations = 4;
+
+  repeated string options = 5;
+
+  repeated string xlsx_columns = 6;
+}
+
+message StartChatExportRequest {
+  string account_id = 1;
+  repeated string conversation_ids = 2;
+  string format = 3;
+
+  string output_directory = 4;
+
+  optional int64 start_time_unix_ms = 5;
+  optional int64 end_time_unix_ms = 6;
+
+  repeated string message_types = 7;
+  repeated string media_kinds = 8;
+  bool voice_transcripts = 9;
+
+  int32 utc_offset_minutes = 10;
+
+  string output_layout = 11;
+
+  string conflict_policy = 12;
+
+  string display_name_preference = 13;
+
+  repeated string xlsx_columns = 14;
+
+  bool avatars = 15;
+
+  bool cdn_fill_missing = 16;
+}
+
+message StartChatExportResponse {
+  string job_id = 1;
+}
+
+message ListChatExportsRequest {
+  string account_id = 1;
+}
+
+message ChatExportMediaKindProgress {
+  string kind = 1;
+  optional uint64 expected = 2;
+  uint64 found = 3;
+  uint64 saved = 4;
+  uint64 failed = 5;
+}
+
+message ChatExportJobItem {
+  string conversation_id = 1;
+  string name = 2;
+  string state = 3;
+  string phase = 4;
+  uint64 messages_done = 5;
+  optional uint64 messages_total = 6;
+  uint64 media_saved = 7;
+  uint64 media_failed = 8;
+  string path = 9;
+  string media_manifest_path = 10;
+  string error_code = 11;
+
+  bool unchanged = 12;
+
+  optional uint64 media_found = 13;
+  optional uint64 media_settled = 14;
+  bool media_indexing = 15;
+  repeated ChatExportMediaKindProgress media_kinds = 16;
+}
+
+message ChatExportJobSnapshot {
+  string job_id = 1;
+  string account_id = 2;
+  string state = 3;
+  string format = 4;
+  string directory = 5;
+  int64 created_at_unix_ms = 6;
+  int64 updated_at_unix_ms = 7;
+  optional int64 finished_at_unix_ms = 8;
+  repeated ChatExportJobItem items = 9;
+  string error_code = 10;
+
+  string kind = 30;
+
+  CdnMediaFetchStatus cdn_fill = 31;
+
+  optional bool all_media_html_selected = 32;
+}
+
+message ListChatExportsResponse {
+
+  repeated ChatExportJobSnapshot jobs = 1;
+}
+
+message WatchChatExportRequest {
+  string job_id = 1;
+}
+
+message CancelChatExportRequest {
+  string job_id = 1;
+}
+
+message CancelChatExportResponse {}
+
+enum CdnFetchKind {
+  CDN_FETCH_KIND_UNSPECIFIED = 0;
+  CDN_FETCH_KIND_ORIGINAL_IMAGE = 1;
+  CDN_FETCH_KIND_VIDEO = 2;
+  CDN_FETCH_KIND_FILE = 3;
+  CDN_FETCH_KIND_LIVE_CLIP = 4;
+}
+
+message CdnMediaFetchFailure { string mutation_locator = 1; CdnFetchKind kind = 2; string error_code = 3; }
+
+message CdnMediaFetchStatus {
+  string job_id = 1;
+  string state = 2;
+  uint64 found = 3;
+  uint64 completed = 4;
+  uint64 already_local = 5;
+  uint64 unavailable = 6;
+  uint64 failed = 7;
+  uint64 bytes_done = 8;
+  uint64 bytes_total = 9;
+  string error_code = 10;
+  repeated CdnMediaFetchFailure failures = 11;
+  repeated CdnMediaFetchIssueCount issue_counts = 12;
+}
+
+message CdnMediaFetchIssueCount { CdnFetchKind kind = 1; string error_code = 2; uint64 count = 3; }

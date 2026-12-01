@@ -1,0 +1,4 @@
+/* Shared by Select menus and tooltips: enter/exit keyframes and the export failsafe. Tokens only. */
+@keyframes ui-pop-in { from { opacity: 0; transform: translateY(var(--ui-enter-y, -4px)) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes ui-pop-out { to { opacity: 0; transform: scale(.98); } }
+:root[data-report-exporting='true'] :is(.ui-select-menu, .ui-tooltip) { display: none !important; }

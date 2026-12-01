@@ -1,0 +1,16 @@
+/* In-app confirmation dialog (modal <dialog> in the top layer). Tokens only. */
+.ui-confirm { width: min(92vw, 420px); margin: auto; padding: 22px 22px 18px; border: 1px solid var(--glass-border); border-radius: var(--radius-md); background: var(--card); color: var(--foreground); box-shadow: var(--shadow-overlay); }
+.ui-confirm[open] { display: grid; gap: 10px; animation: ui-pop-in var(--motion-pop) var(--ease-out) both; }
+.ui-confirm::backdrop { background: color-mix(in srgb, var(--foreground) 40%, transparent); }
+.ui-confirm-eyebrow { justify-self: start; margin-bottom: -2px; padding: 2px 8px; border: 1px solid var(--primary-border); border-radius: 999px; background: color-mix(in srgb, var(--primary) 8%, transparent); color: var(--primary-ink); font: 600 11px/1.6 var(--font-sans); letter-spacing: .02em; }
+.ui-confirm h2 { margin: 0; color: var(--foreground); font: 650 16px/1.4 var(--font-sans); }
+.ui-confirm p { max-height: 50vh; margin: 0; overflow: auto; color: var(--muted-foreground); font: 400 13px/1.7 var(--font-sans); white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
+.ui-confirm footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.ui-confirm footer button { min-width: 72px; min-height: 34px; padding: 0 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--foreground); font: 500 13px/1 var(--font-sans); cursor: pointer; transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
+.ui-confirm footer button:hover { border-color: var(--primary-border); color: var(--primary-ink); }
+.ui-confirm footer button.is-confirm { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+.ui-confirm footer button.is-confirm:hover { border-color: var(--primary-hover); background: var(--primary-hover); color: var(--primary-foreground); }
+.ui-confirm[data-tone='danger'] footer button.is-confirm { border-color: var(--destructive); background: var(--destructive); color: var(--on-danger); }
+.ui-confirm[data-tone='danger'] footer button.is-confirm:hover { border-color: var(--destructive); background: color-mix(in srgb, var(--destructive) 88%, var(--foreground)); color: var(--on-danger); }
+.ui-confirm footer button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ui-confirm[open] { animation: none; } .ui-confirm footer button { transition: none; } }

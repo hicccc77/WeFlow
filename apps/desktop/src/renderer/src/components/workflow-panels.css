@@ -1,0 +1,23 @@
+.workflow-panel { min-width: 0; overflow-wrap: anywhere; font-family: inherit; font-size: 13px; line-height: 1.6; }
+.workflow-panel :is(button:not([class^='ui-']):not([class*=' ui-']),input,textarea) { font-family: inherit; font-size: inherit; }
+.workflow-panel :is(input:not([type=radio]):not([type=checkbox]),select,textarea) { max-width: 100%; box-sizing: border-box; }
+.workflow-panel textarea { resize: vertical; }
+.workflow-panel button:disabled { opacity: .55; cursor: not-allowed; }
+.workflow-panel .workflow-primary { min-height: 34px; padding: 6px 14px; border-radius: 7px; font-weight: 600; }
+.workflow-panel .workflow-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 10px; }
+.workflow-panel .workflow-help { margin-block: 8px; color: inherit; opacity: .78; }
+.workflow-panel .workflow-fields { display: grid; gap: 10px; }
+.workflow-panel .workflow-fields > label { display: grid; gap: 4px; }
+.workflow-panel .workflow-result { margin-block: 12px; padding: 12px; border: 1px solid rgba(128,128,128,.3); border-radius: 8px; }
+.workflow-panel .workflow-results { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
+.workflow-panel .workflow-result p { white-space: pre-wrap; }
+.workflow-details { margin-block: 8px; font-size: 12px; }
+.workflow-details summary { cursor: pointer; }
+.workflow-details :is(code,dd,pre) { overflow-wrap: anywhere; white-space: pre-wrap; }
+.workflow-error { margin-block: 10px; padding: 10px 12px; border-left: 3px solid #b86536; background: rgba(184,101,54,.07); }
+.workflow-error p { margin: 0; }
+.workflow-panel .workflow-step { margin-block: 14px 6px; font-size: 14px; font-weight: 600; }
+.workflow-panel .workflow-checkbox { display: flex; align-items: flex-start; gap: 7px; }
+.workflow-panel .workflow-checkbox input { flex: none; margin-top: 5px; }
+.workflow-panel .workflow-muted { opacity: .72; font-size: 12px; }
+.workflow-panel .workflow-composer { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(128,128,128,.25); }

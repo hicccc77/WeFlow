@@ -1,0 +1,17 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.hevc binary
+*.ico binary
+*.icns binary
+*.xlsx binary
+*.pdf binary
+*.db binary
+*.bin binary
+*.pdb binary
+*.dll binary
+*.exe binary
