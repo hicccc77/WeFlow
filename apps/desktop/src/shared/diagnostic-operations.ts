@@ -1,7 +1,5 @@
 // Public protocol operation names only. No request or response values.
 export const DIAGNOSTIC_OPERATIONS = [
-  "acceptFirstLaunchNotice",
-  "accept_first_launch_notice",
   "acquireDatabaseKey",
   "acquire_database_key",
   "aggregateMessages",
@@ -42,7 +40,6 @@ export const DIAGNOSTIC_OPERATIONS = [
   "getChatExportRun",
   "getChatExportSchedule",
   "getChatExportStats",
-  "getFirstLaunchNoticeStatus",
   "getImageMediaStatus",
   "get_application_lock_status",
   "get_capabilities",
@@ -51,7 +48,6 @@ export const DIAGNOSTIC_OPERATIONS = [
   "get_chat_export_run",
   "get_chat_export_schedule",
   "get_chat_export_stats",
-  "get_first_launch_notice_status",
   "get_image_media_status",
   "hello",
   "importDatabaseKey",

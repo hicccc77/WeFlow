@@ -6,10 +6,8 @@ import { AppShell } from '@/app/AppShell'
 import { shouldShowApplicationLock, cachedApplicationLockEnabled, rememberApplicationLockEnabled } from './app-lock'
 import { hasCompletedOnboarding, loadOnboardingState, saveOnboardingState } from './onboarding'
 import { ConfirmHost } from '@/components/ui/confirm/ConfirmHost'
-import { FirstLaunchNoticeDialog } from '@/components/FirstLaunchNoticeDialog'
 import { ModalWindowControls } from '@/components/window/ModalWindowControls'
 import { AppTitleBar } from '@/app/AppTitleBar'
-import { FIRST_LAUNCH_NOTICE_MIN_READ_MS, type FirstLaunchNoticeStatus } from '../../shared/first-launch-notice'
 import { useStartupReady } from './use-startup-ready'
 import { isLiteRuntimeFileFailure, isNativeReference } from '../../../../../contracts/security/lite-startup'
 
@@ -36,26 +34,7 @@ export function App() {
     staleTime: 1_000
   })
   const [onboardingComplete, setOnboardingComplete] = useState(() => hasCompletedOnboarding())
-  const [noticeStatus, setNoticeStatus] = useState<FirstLaunchNoticeStatus | null>(null)
   const [reconnecting, setReconnecting] = useState(false)
-  useEffect(() => {
-    let active = true
-    const loadNoticeStatus = async () => {
-      try {
-        const readStatus = window.weflowLite.system.getFirstLaunchNoticeStatus
-        if (!readStatus) {
-          if (active) setNoticeStatus({ accepted: false, remainingMs: FIRST_LAUNCH_NOTICE_MIN_READ_MS, minReadMs: FIRST_LAUNCH_NOTICE_MIN_READ_MS })
-          return
-        }
-        const next = await readStatus()
-        if (active) setNoticeStatus(next)
-      } catch {
-        if (active) setNoticeStatus({ accepted: false, remainingMs: FIRST_LAUNCH_NOTICE_MIN_READ_MS, minReadMs: FIRST_LAUNCH_NOTICE_MIN_READ_MS })
-      }
-    }
-    void loadNoticeStatus()
-    return () => { active = false }
-  }, [])
   // The selected screen and its deferred page paint before the native handoff starts.
   useStartupReady(!status.isPending)
   const unlockApplication = async () => {
@@ -147,19 +126,6 @@ export function App() {
         )}
       </div>
       <ModalWindowControls bridge={window.weflowLite.windowChrome} />
-      <FirstLaunchNoticeDialog
-        open={noticeStatus !== null && !noticeStatus.accepted}
-        remainingMs={noticeStatus?.remainingMs ?? FIRST_LAUNCH_NOTICE_MIN_READ_MS}
-        onAccept={async () => {
-          const acceptNotice = window.weflowLite.system.acceptFirstLaunchNotice
-          if (!acceptNotice) return
-          const next = await acceptNotice()
-          setNoticeStatus(next)
-        }}
-        onDecline={() => {
-          void window.weflowLite.windowChrome?.control('close').catch(() => undefined)
-        }}
-      />
       <ConfirmHost />
     </main>
   )

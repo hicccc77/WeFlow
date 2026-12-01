@@ -54,8 +54,6 @@ message EngineClientFrame {
     alpha.engine.v1.WatchChatExportRequest watch_chat_export = 124;
     alpha.engine.v1.CancelChatExportRequest cancel_chat_export = 125;
     alpha.engine.v1.ResetApplicationLockRequest reset_application_lock = 132;
-    alpha.engine.v1.GetFirstLaunchNoticeStatusRequest get_first_launch_notice_status = 155;
-    alpha.engine.v1.AcceptFirstLaunchNoticeRequest accept_first_launch_notice = 156;
   }
 }
 
@@ -108,7 +106,5 @@ message EngineServerFrame {
     alpha.engine.v1.ChatExportJobSnapshot watch_chat_export = 124;
     alpha.engine.v1.CancelChatExportResponse cancel_chat_export = 125;
     alpha.engine.v1.ResetApplicationLockResponse reset_application_lock = 132;
-    alpha.engine.v1.GetFirstLaunchNoticeStatusResponse get_first_launch_notice_status = 155;
-    alpha.engine.v1.AcceptFirstLaunchNoticeResponse accept_first_launch_notice = 156;
   }
 }

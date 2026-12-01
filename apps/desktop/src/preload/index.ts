@@ -55,10 +55,6 @@ const bridge = Object.freeze({
     getBackendStatus: () =>
       ipcRenderer.invoke(IPC_CHANNELS.getBackendStatus) as Promise<BackendStatus>,
     retryBackend: () => ipcRenderer.invoke(IPC_CHANNELS.retryBackend) as Promise<BackendStatus>,
-    getFirstLaunchNoticeStatus: () =>
-      ipcRenderer.invoke(IPC_CHANNELS.getFirstLaunchNoticeStatus) as Promise<import('../shared/first-launch-notice').FirstLaunchNoticeStatus>,
-    acceptFirstLaunchNotice: () =>
-      ipcRenderer.invoke(IPC_CHANNELS.acceptFirstLaunchNotice) as Promise<import('../shared/first-launch-notice').FirstLaunchNoticeStatus>,
     exportRecentDiagnostics: (anchor: import('../shared/diagnostic-export').DiagnosticExportAnchor) => ipcRenderer.invoke(IPC_CHANNELS.exportRecentDiagnostics,anchor) as Promise<import('../shared/diagnostic-export').DiagnosticExportResult>,
     reportRendererFailure: (notice?:import('../shared/diagnostic-export').RendererFailureNotice) => ipcRenderer.send(IPC_CHANNELS.reportRendererFailure,notice),
     rendererReady: () => ipcRenderer.invoke(IPC_CHANNELS.rendererReady) as Promise<void>,

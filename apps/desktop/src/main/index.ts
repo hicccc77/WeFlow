@@ -23,7 +23,6 @@ import { ChatExportJobTiming } from './chat-export-job-timing'
 import type { ChatExportJobSnapshot } from '../shared/chat-export-v2'
 import { AnalyticsPreferencesStore } from './analytics-preferences-store'
 import { AggregateRunArchive, AnalyticsReportStore } from './analytics-report-store'
-import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { lstat, readFile } from 'node:fs/promises'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, screen, session, shell, webContents, type IpcMainInvokeEvent, type WebContents } from 'electron'
@@ -48,7 +47,6 @@ import { CacheDirectory } from './cache-directory'
 import { MediaCachePolicy } from './media-cache-policy'
 import { installIntegration } from './integration-main'
 import { IntegrationError } from './integration-policy'
-import { FIRST_LAUNCH_NOTICE_COPY, FIRST_LAUNCH_NOTICE_VERSION } from '../shared/first-launch-notice'
 
 app.setName(PRODUCT_NAME)
 if (process.platform === 'win32') app.setAppUserModelId('com.weflow.lite')
@@ -56,10 +54,6 @@ if (process.platform === 'win32') app.setAppUserModelId('com.weflow.lite')
 configureApplicationUserData(app, process.platform === 'win32' ? process.env.APPDATA : undefined)
 
 const cacheDirectory = new CacheDirectory(app.getPath('userData'))
-
-const firstLaunchNoticeCopyDigest = createHash('sha256')
-  .update(JSON.stringify({ version: FIRST_LAUNCH_NOTICE_VERSION, copy: FIRST_LAUNCH_NOTICE_COPY }))
-  .digest('hex')
 
 const mediaCachePolicy = new MediaCachePolicy(app.getPath('userData'), () => cacheDirectory.status().directory, async () => {
   if (shutdownStarted || !engine.getMediaCacheRoot()) return true
@@ -488,18 +482,6 @@ if (primaryInstance) app.whenReady().then(async () => {
     if (!isTrustedMainRendererEvent(event)) throw new Error('RUNTIME_SENDER_INVALID')
     if (blocksBusinessOperations()) throw new Error(JOINT_PROTECTION_ERROR)
     return engine.start()
-  })
-
-  ipcMain.handle(IPC_CHANNELS.getFirstLaunchNoticeStatus, async event => {
-    if (!isTrustedMainRendererEvent(event) || shutdownStarted) throw new Error('FIRST_LAUNCH_NOTICE_CALLER_INVALID')
-    if (blocksBusinessOperations()) throw new Error(JOINT_PROTECTION_ERROR)
-    return engine.getFirstLaunchNoticeStatus(firstLaunchNoticeCopyDigest)
-  })
-
-  ipcMain.handle(IPC_CHANNELS.acceptFirstLaunchNotice, async event => {
-    if (!isTrustedMainRendererEvent(event) || shutdownStarted) throw new Error('FIRST_LAUNCH_NOTICE_CALLER_INVALID')
-    if (blocksBusinessOperations()) throw new Error(JOINT_PROTECTION_ERROR)
-    return engine.acceptFirstLaunchNotice(firstLaunchNoticeCopyDigest)
   })
 
   ipcMain.handle(WINDOW_CHROME_CHANNELS.control, (event, action: unknown, target: unknown) => {

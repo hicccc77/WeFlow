@@ -408,38 +408,6 @@ export class EngineClient {
     return mapApplicationLockStatus(frame.getApplicationLockStatus.status)
   }
 
-  async getFirstLaunchNoticeStatus(copyDigest: string): Promise<{ accepted: boolean; remainingMs: number; minReadMs: number }> {
-    await this.start()
-    const frame = await this.call({
-      requestId: this.nextRequestId++,
-      getFirstLaunchNoticeStatus: { copyDigest }
-    })
-    if (frame.error) throw new Error(frame.error.code)
-    const response = frame.getFirstLaunchNoticeStatus
-    if (!response) throw new Error('FIRST_LAUNCH_NOTICE_STATUS_MISSING')
-    return {
-      accepted: response.accepted,
-      remainingMs: Number(response.remainingMs),
-      minReadMs: Number(response.minReadMs)
-    }
-  }
-
-  async acceptFirstLaunchNotice(copyDigest: string): Promise<{ accepted: boolean; remainingMs: number; minReadMs: number }> {
-    await this.start()
-    const frame = await this.call({
-      requestId: this.nextRequestId++,
-      acceptFirstLaunchNotice: { copyDigest }
-    })
-    if (frame.error) throw new Error(frame.error.code)
-    const response = frame.acceptFirstLaunchNotice
-    if (!response) throw new Error('FIRST_LAUNCH_NOTICE_ACCEPT_MISSING')
-    return {
-      accepted: response.accepted,
-      remainingMs: Number(response.remainingMs),
-      minReadMs: Number(response.minReadMs)
-    }
-  }
-
   async unlockApplication(ownerWindowHandle: bigint): Promise<ApplicationLockStatus> {
     await this.start()
     const frame = await this.call({ requestId: this.nextRequestId++, unlockApplication: { ownerWindowHandle, password: new Uint8Array() } })

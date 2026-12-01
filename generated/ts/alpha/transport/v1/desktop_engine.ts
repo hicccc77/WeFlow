@@ -8,8 +8,6 @@
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { AlphaError } from "../../common/v1/common";
 import {
-  AcceptFirstLaunchNoticeRequest,
-  AcceptFirstLaunchNoticeResponse,
   AcquireDatabaseKeyRequest,
   AcquireDatabaseKeyResponse,
   CancelAggregateAnalysisRequest,
@@ -43,8 +41,6 @@ import {
   GetChatExportScheduleRequest,
   GetChatExportStatsRequest,
   GetChatExportStatsResponse,
-  GetFirstLaunchNoticeStatusRequest,
-  GetFirstLaunchNoticeStatusResponse,
   GetImageMediaStatusRequest,
   GetImageMediaStatusResponse,
   HelloRequest,
@@ -153,8 +149,6 @@ export interface EngineClientFrame {
   watchChatExport?: WatchChatExportRequest | undefined;
   cancelChatExport?: CancelChatExportRequest | undefined;
   resetApplicationLock?: ResetApplicationLockRequest | undefined;
-  getFirstLaunchNoticeStatus?: GetFirstLaunchNoticeStatusRequest | undefined;
-  acceptFirstLaunchNotice?: AcceptFirstLaunchNoticeRequest | undefined;
 }
 
 export interface EngineServerFrame {
@@ -205,8 +199,6 @@ export interface EngineServerFrame {
   watchChatExport?: ChatExportJobSnapshot | undefined;
   cancelChatExport?: CancelChatExportResponse | undefined;
   resetApplicationLock?: ResetApplicationLockResponse | undefined;
-  getFirstLaunchNoticeStatus?: GetFirstLaunchNoticeStatusResponse | undefined;
-  acceptFirstLaunchNotice?: AcceptFirstLaunchNoticeResponse | undefined;
 }
 
 function createBaseEngineClientFrame(): EngineClientFrame {
@@ -257,8 +249,6 @@ function createBaseEngineClientFrame(): EngineClientFrame {
     watchChatExport: undefined,
     cancelChatExport: undefined,
     resetApplicationLock: undefined,
-    getFirstLaunchNoticeStatus: undefined,
-    acceptFirstLaunchNotice: undefined,
   };
 }
 
@@ -409,12 +399,6 @@ export const EngineClientFrame: MessageFns<EngineClientFrame> = {
     }
     if (message.resetApplicationLock !== undefined) {
       ResetApplicationLockRequest.encode(message.resetApplicationLock, writer.uint32(1058).fork()).join();
-    }
-    if (message.getFirstLaunchNoticeStatus !== undefined) {
-      GetFirstLaunchNoticeStatusRequest.encode(message.getFirstLaunchNoticeStatus, writer.uint32(1242).fork()).join();
-    }
-    if (message.acceptFirstLaunchNotice !== undefined) {
-      AcceptFirstLaunchNoticeRequest.encode(message.acceptFirstLaunchNotice, writer.uint32(1250).fork()).join();
     }
     return writer;
   },
@@ -803,22 +787,6 @@ export const EngineClientFrame: MessageFns<EngineClientFrame> = {
             message.resetApplicationLock = ResetApplicationLockRequest.decode(reader, reader.uint32());
             continue;
           }
-          case 155: {
-            if (tag !== 1242) {
-              break;
-            }
-
-            message.getFirstLaunchNoticeStatus = GetFirstLaunchNoticeStatusRequest.decode(reader, reader.uint32());
-            continue;
-          }
-          case 156: {
-            if (tag !== 1250) {
-              break;
-            }
-
-            message.acceptFirstLaunchNotice = AcceptFirstLaunchNoticeRequest.decode(reader, reader.uint32());
-            continue;
-          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -1059,16 +1027,6 @@ export const EngineClientFrame: MessageFns<EngineClientFrame> = {
         : isSet(object.reset_application_lock)
         ? ResetApplicationLockRequest.fromJSON(object.reset_application_lock)
         : undefined,
-      getFirstLaunchNoticeStatus: isSet(object.getFirstLaunchNoticeStatus)
-        ? GetFirstLaunchNoticeStatusRequest.fromJSON(object.getFirstLaunchNoticeStatus)
-        : isSet(object.get_first_launch_notice_status)
-        ? GetFirstLaunchNoticeStatusRequest.fromJSON(object.get_first_launch_notice_status)
-        : undefined,
-      acceptFirstLaunchNotice: isSet(object.acceptFirstLaunchNotice)
-        ? AcceptFirstLaunchNoticeRequest.fromJSON(object.acceptFirstLaunchNotice)
-        : isSet(object.accept_first_launch_notice)
-        ? AcceptFirstLaunchNoticeRequest.fromJSON(object.accept_first_launch_notice)
-        : undefined,
     };
   },
 
@@ -1217,12 +1175,6 @@ export const EngineClientFrame: MessageFns<EngineClientFrame> = {
     }
     if (message.resetApplicationLock !== undefined) {
       obj.resetApplicationLock = ResetApplicationLockRequest.toJSON(message.resetApplicationLock);
-    }
-    if (message.getFirstLaunchNoticeStatus !== undefined) {
-      obj.getFirstLaunchNoticeStatus = GetFirstLaunchNoticeStatusRequest.toJSON(message.getFirstLaunchNoticeStatus);
-    }
-    if (message.acceptFirstLaunchNotice !== undefined) {
-      obj.acceptFirstLaunchNotice = AcceptFirstLaunchNoticeRequest.toJSON(message.acceptFirstLaunchNotice);
     }
     return obj;
   },
@@ -1385,14 +1337,6 @@ export const EngineClientFrame: MessageFns<EngineClientFrame> = {
     message.resetApplicationLock = (object.resetApplicationLock !== undefined && object.resetApplicationLock !== null)
       ? ResetApplicationLockRequest.fromPartial(object.resetApplicationLock)
       : undefined;
-    message.getFirstLaunchNoticeStatus =
-      (object.getFirstLaunchNoticeStatus !== undefined && object.getFirstLaunchNoticeStatus !== null)
-        ? GetFirstLaunchNoticeStatusRequest.fromPartial(object.getFirstLaunchNoticeStatus)
-        : undefined;
-    message.acceptFirstLaunchNotice =
-      (object.acceptFirstLaunchNotice !== undefined && object.acceptFirstLaunchNotice !== null)
-        ? AcceptFirstLaunchNoticeRequest.fromPartial(object.acceptFirstLaunchNotice)
-        : undefined;
     return message;
   },
 };
@@ -1446,8 +1390,6 @@ function createBaseEngineServerFrame(): EngineServerFrame {
     watchChatExport: undefined,
     cancelChatExport: undefined,
     resetApplicationLock: undefined,
-    getFirstLaunchNoticeStatus: undefined,
-    acceptFirstLaunchNotice: undefined,
   };
 }
 
@@ -1603,12 +1545,6 @@ export const EngineServerFrame: MessageFns<EngineServerFrame> = {
     }
     if (message.resetApplicationLock !== undefined) {
       ResetApplicationLockResponse.encode(message.resetApplicationLock, writer.uint32(1058).fork()).join();
-    }
-    if (message.getFirstLaunchNoticeStatus !== undefined) {
-      GetFirstLaunchNoticeStatusResponse.encode(message.getFirstLaunchNoticeStatus, writer.uint32(1242).fork()).join();
-    }
-    if (message.acceptFirstLaunchNotice !== undefined) {
-      AcceptFirstLaunchNoticeResponse.encode(message.acceptFirstLaunchNotice, writer.uint32(1250).fork()).join();
     }
     return writer;
   },
@@ -2005,22 +1941,6 @@ export const EngineServerFrame: MessageFns<EngineServerFrame> = {
             message.resetApplicationLock = ResetApplicationLockResponse.decode(reader, reader.uint32());
             continue;
           }
-          case 155: {
-            if (tag !== 1242) {
-              break;
-            }
-
-            message.getFirstLaunchNoticeStatus = GetFirstLaunchNoticeStatusResponse.decode(reader, reader.uint32());
-            continue;
-          }
-          case 156: {
-            if (tag !== 1250) {
-              break;
-            }
-
-            message.acceptFirstLaunchNotice = AcceptFirstLaunchNoticeResponse.decode(reader, reader.uint32());
-            continue;
-          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -2262,16 +2182,6 @@ export const EngineServerFrame: MessageFns<EngineServerFrame> = {
         : isSet(object.reset_application_lock)
         ? ResetApplicationLockResponse.fromJSON(object.reset_application_lock)
         : undefined,
-      getFirstLaunchNoticeStatus: isSet(object.getFirstLaunchNoticeStatus)
-        ? GetFirstLaunchNoticeStatusResponse.fromJSON(object.getFirstLaunchNoticeStatus)
-        : isSet(object.get_first_launch_notice_status)
-        ? GetFirstLaunchNoticeStatusResponse.fromJSON(object.get_first_launch_notice_status)
-        : undefined,
-      acceptFirstLaunchNotice: isSet(object.acceptFirstLaunchNotice)
-        ? AcceptFirstLaunchNoticeResponse.fromJSON(object.acceptFirstLaunchNotice)
-        : isSet(object.accept_first_launch_notice)
-        ? AcceptFirstLaunchNoticeResponse.fromJSON(object.accept_first_launch_notice)
-        : undefined,
     };
   },
 
@@ -2423,12 +2333,6 @@ export const EngineServerFrame: MessageFns<EngineServerFrame> = {
     }
     if (message.resetApplicationLock !== undefined) {
       obj.resetApplicationLock = ResetApplicationLockResponse.toJSON(message.resetApplicationLock);
-    }
-    if (message.getFirstLaunchNoticeStatus !== undefined) {
-      obj.getFirstLaunchNoticeStatus = GetFirstLaunchNoticeStatusResponse.toJSON(message.getFirstLaunchNoticeStatus);
-    }
-    if (message.acceptFirstLaunchNotice !== undefined) {
-      obj.acceptFirstLaunchNotice = AcceptFirstLaunchNoticeResponse.toJSON(message.acceptFirstLaunchNotice);
     }
     return obj;
   },
@@ -2594,14 +2498,6 @@ export const EngineServerFrame: MessageFns<EngineServerFrame> = {
     message.resetApplicationLock = (object.resetApplicationLock !== undefined && object.resetApplicationLock !== null)
       ? ResetApplicationLockResponse.fromPartial(object.resetApplicationLock)
       : undefined;
-    message.getFirstLaunchNoticeStatus =
-      (object.getFirstLaunchNoticeStatus !== undefined && object.getFirstLaunchNoticeStatus !== null)
-        ? GetFirstLaunchNoticeStatusResponse.fromPartial(object.getFirstLaunchNoticeStatus)
-        : undefined;
-    message.acceptFirstLaunchNotice =
-      (object.acceptFirstLaunchNotice !== undefined && object.acceptFirstLaunchNotice !== null)
-        ? AcceptFirstLaunchNoticeResponse.fromPartial(object.acceptFirstLaunchNotice)
-        : undefined;
     return message;
   },
 };

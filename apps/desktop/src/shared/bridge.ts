@@ -279,8 +279,6 @@ export const IPC_CHANNELS = {
   readAccountDataKey: 'weflow-lite:accounts:data-key:read',
   getBackendStatus: 'weflow-lite:system:get-backend-status',
   retryBackend: 'weflow-lite:system:retry-backend',
-  getFirstLaunchNoticeStatus: 'weflow-lite:system:first-launch-notice-status',
-  acceptFirstLaunchNotice: 'weflow-lite:system:first-launch-notice-accept',
   discoverAccounts: 'weflow-lite:accounts:discover',
   detectAccountDataSources: 'weflow-lite:accounts:detect-data-sources',
   chooseAccountDataDirectory: 'weflow-lite:accounts:choose-data-directory',
@@ -356,8 +354,6 @@ export type WeFlowLiteBridge = {
   system: {
     getBackendStatus(): Promise<BackendStatus>
     retryBackend(): Promise<BackendStatus>
-    getFirstLaunchNoticeStatus?(): Promise<import('./first-launch-notice').FirstLaunchNoticeStatus>
-    acceptFirstLaunchNotice?(): Promise<import('./first-launch-notice').FirstLaunchNoticeStatus>
     exportRecentDiagnostics(anchor: import('./diagnostic-export').DiagnosticExportAnchor): Promise<import('./diagnostic-export').DiagnosticExportResult>
     reportRendererFailure(notice?:import('./diagnostic-export').RendererFailureNotice): void
     rendererReady?(): Promise<void>
