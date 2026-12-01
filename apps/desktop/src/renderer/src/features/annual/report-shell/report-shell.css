@@ -1,0 +1,193 @@
+/* Shared frame of 年度报告 and 双人报告: a modal over the whole window with the toolbar on top,
+   chapters set on one plain paper like a printed report, and a dot per chapter down the right
+   edge. Structure comes from rules, not boxes. Tokens only, no literal colours.
+   The friend picker reuses the toolbar pieces (返回, heading, divider). */
+/* Below the title bar, which stays in reach: the window buttons ride in the dialog's corner. */
+.report-dialog { inset: var(--titlebar-height) 0 0; width: auto; max-width: none; height: auto; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; border-top: 1px solid var(--border); background: var(--card); color: var(--foreground); }
+.report-dialog[open] { display: flex; flex-direction: column; animation: report-dialog-in var(--motion-slow) var(--ease-out); }
+.report-dialog::backdrop { background: transparent; }
+@keyframes report-dialog-in { from { opacity: 0; transform: translateY(8px); } }
+.report-shell { display: flex; min-width: 0; min-height: 0; flex: 1 1 auto; flex-direction: column; background: var(--card); }
+
+/* Toolbar: plain paper with a hairline, and outside the exported scroller */
+.report-toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; min-height: var(--masthead-height); padding: 0 16px 0 var(--masthead-inset); border-bottom: 1px solid var(--border); background: var(--card); }
+.report-back { position: relative; }
+.report-toolbar-divider { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 4px; background: var(--border); }
+.report-toolbar-heading { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 2px; }
+.report-toolbar-title { min-width: 0; flex: 0 1 auto; margin: 0 2px 0 0; color: var(--foreground); font: 650 16px/1.4 var(--font-sans); }
+.report-toolbar-title:focus-visible { border-radius: var(--radius-xs); outline: 2px solid var(--ring); outline-offset: 2px; }
+.report-toolbar-dot { flex: 0 0 auto; color: var(--muted-foreground); }
+.report-toolbar-heading .ui-select-root { flex: 0 0 auto; }
+.report-toolbar-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.report-toolbar-actions:empty { display: none; }
+.report-export-progress { color: var(--primary-ink); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+.report-generated { color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* ✕ at the top right closes the report (Esc too) */
+.report-close { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--muted); color: var(--muted-foreground); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
+.report-close:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 10%, var(--muted)); color: var(--foreground); }
+.report-close:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.report-close:disabled { cursor: default; opacity: .5; }
+.report-export-outcome { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 24px 0; }
+.report-export-outcome p { margin: 0; overflow-wrap: anywhere; }
+
+/* The paper the chapters are set on, full width; no scrollbar, the dots show where you are */
+.report-body { position: relative; display: flex; min-height: 0; flex: 1 1 auto; }
+.report-scroll { min-width: 0; min-height: 0; flex: 1 1 auto; overflow: auto; padding: 0 56px 80px; background: var(--card); scrollbar-width: none; }
+.report-scroll:focus-visible { outline: none; }
+.report-status { display: grid; max-width: 880px; gap: 12px; margin: 0 auto; padding-top: 24px; }
+.report-status:empty { display: none; }
+.report-status > .ui-empty-state { min-height: 320px; }
+.report-progress { display: grid; width: 100%; max-width: 560px; gap: 16px; margin: 80px auto 0; }
+.report-progress-title { margin: 0; color: var(--foreground); font: 650 16px/1.4 var(--font-sans); overflow-wrap: anywhere; }
+.report-chapters { display: flex; max-width: 880px; flex-direction: column; margin: 0 auto; animation: report-arrive var(--motion-slow) var(--ease-out) both; }
+@keyframes report-arrive { from { opacity: 0; } }
+/* 导出图片 never changes the animation: a new animation-name would replay the fade when it ends. */
+
+/* A dot per chapter down the right edge: the current one stretches into a bar. Hovering the
+   dots, or arrowing through them, names every chapter beside its dot on a glass panel. */
+.report-dots { position: absolute; z-index: var(--z-sticky); top: 50%; right: 12px; transform: translateY(-50%); }
+.report-dots-track { display: flex; flex-direction: column; align-items: stretch; padding: 8px 4px; border-radius: var(--radius-md); transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+.report-dot { position: relative; display: flex; min-width: 24px; height: 24px; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 9px; border: 0; border-radius: calc(var(--radius-sm) - 2px); background: transparent; color: var(--muted-foreground); font: 400 13px/1 var(--font-sans); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
+.report-dot-mark { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 3px; background: color-mix(in srgb, var(--muted-foreground) 45%, transparent); transition: height var(--motion-pop) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+.report-dot:hover:not(:disabled) .report-dot-mark { background: var(--muted-foreground); }
+.report-dot[aria-current='location'] .report-dot-mark { height: 20px; background: var(--primary); }
+.report-dot:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.report-dot:disabled { cursor: default; }
+/* The names stay in the accessibility tree while hidden: each is its dot's label. */
+.report-dot-label { position: absolute; right: 100%; display: flex; align-items: baseline; gap: 8px; opacity: 0; pointer-events: none; white-space: nowrap; }
+.report-dot-index { color: var(--muted-foreground); font: 400 12px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.report-dot[aria-current='location'] { color: var(--foreground); font-weight: 650; }
+.report-dot[aria-current='location'] .report-dot-index { color: var(--primary-ink); }
+.report-dots:hover .report-dots-track,
+.report-dots:has(:focus-visible) .report-dots-track { background: var(--glass-surface); box-shadow: var(--shadow-overlay); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+.report-dots:hover .report-dot,
+.report-dots:has(:focus-visible) .report-dot { padding-left: 14px; }
+.report-dots:hover .report-dot-label,
+.report-dots:has(:focus-visible) .report-dot-label { position: static; opacity: 1; pointer-events: auto; animation: report-dot-name-in var(--motion-pop) var(--ease-out); }
+.report-dots .report-dot:hover:not(:disabled) { background: color-mix(in srgb, var(--muted) 70%, transparent); color: var(--foreground); }
+@keyframes report-dot-name-in { from { opacity: 0; transform: translateX(6px); } }
+
+/* While 导出图片 captures: no hint icons, no hover or focus state, folios shown. */
+.report-shell[data-exporting='true'] .ui-info-hint { visibility: hidden; }
+.report-shell[data-exporting='true'] .report-scroll { overflow: hidden; pointer-events: none; }
+.report-shell[data-exporting='true'] .chart [data-index] { opacity: 1 !important; outline: none !important; }
+.report-shell[data-exporting='true'] .report-chapter-folio { display: block; }
+.report-shell[data-exporting='true'] .report-scroll :focus-visible { outline: none !important; box-shadow: none !important; }
+/* The dots are disabled while 导出图片 captures, and kept off the images. */
+.report-shell[data-exporting='true'] .report-dots { visibility: hidden; pointer-events: none; }
+
+/* One chapter: kicker and rule, question, headline, lead, visual, folio */
+.report-chapter { --chapter-ink: var(--primary); --tick-ink: var(--primary); container: report-chapter / inline-size; position: relative; display: flex; flex-direction: column; gap: 20px; padding: 56px 64px 72px; overflow: hidden; background: var(--card); scroll-margin-top: 0; }
+.report-chapter[data-accent='time'] { --chapter-ink: var(--accent-time); --tick-ink: var(--accent-time-fill); }
+.report-chapter[data-accent='people'] { --chapter-ink: var(--accent-people); --tick-ink: var(--accent-people-fill); }
+.report-chapter > * { position: relative; }
+.report-chapter-kicker { display: flex; min-height: 24px; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--rule-strong); color: var(--muted-foreground); font: var(--text-kicker); letter-spacing: .16em; }
+.report-chapter-kicker .ui-info-hint { margin: -4px 0 -4px auto; letter-spacing: 0; }
+.report-chapter h2 { max-width: 22em; margin: 8px 0 0; color: var(--foreground); font: var(--text-question); text-wrap: balance; outline: none; }
+.report-chapter-headline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 40px; }
+.report-chapter-lead { display: grid; max-width: 36em; gap: 8px; color: var(--foreground); font: var(--text-lead); }
+.report-chapter-lead p { margin: 0; }
+.report-chapter-visual { display: grid; min-width: 0; gap: 32px; margin-top: 12px; }
+.report-chapter h3 { margin: 0 0 12px; color: var(--foreground); font: var(--text-label); letter-spacing: .02em; }
+.report-chapter-folio { display: none; margin: 24px 0 0; color: var(--muted-foreground); font: var(--text-kicker); letter-spacing: .12em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Headline figure: number with its unit set small beside it, then the label */
+.report-figure { display: grid; min-width: 0; gap: 6px; margin: 0; }
+.report-figure-value { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.report-figure strong { min-width: 0; color: var(--foreground); font: var(--text-mega); letter-spacing: -.035em; font-variant-numeric: lining-nums proportional-nums; font-optical-sizing: auto; overflow-wrap: anywhere; }
+.report-figure[data-size='large'] strong { font: var(--text-large); letter-spacing: -.02em; font-variant-numeric: lining-nums proportional-nums; }
+.report-figure[data-size='figure'] strong { font: var(--text-figure); letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.report-figure-unit { color: var(--foreground); font: 600 20px/1.2 var(--font-sans); white-space: nowrap; }
+.report-figure[data-size='large'] .report-figure-unit { font-size: 16px; }
+.report-figure[data-size='figure'] .report-figure-unit { color: var(--muted-foreground); font-size: 13px; }
+.report-figure small { color: var(--muted-foreground); font: var(--text-caption); }
+.report-missing { margin: 0; color: var(--muted-foreground); font: 400 15px/1.7 var(--font-sans); }
+
+/* A person: avatar + name (+ detail), five sizes */
+.report-person { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; gap: 10px; vertical-align: middle; }
+.report-avatar { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; overflow: hidden; border-radius: var(--radius-sm); background: var(--muted); color: var(--primary-ink); font-weight: 600; }
+.report-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.report-person-copy { display: grid; min-width: 0; gap: 2px; }
+.report-person-copy strong { color: var(--foreground); font: 600 14px/1.4 var(--font-sans); }
+.report-person-copy small { color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+.report-person[data-size='xs'] { gap: 6px; }
+.report-person[data-size='xs'] .report-avatar { width: 20px; height: 20px; border-radius: 6px; font-size: 10px; }
+.report-person[data-size='xs'] .report-person-copy strong { font-size: 13px; font-weight: 500; }
+.report-person[data-size='sm'] { gap: 8px; }
+.report-person[data-size='sm'] .report-avatar { width: 28px; height: 28px; font-size: 12px; }
+.report-person[data-size='sm'] .report-person-copy strong { font-size: 13px; }
+.report-person[data-size='lg'] { gap: 12px; }
+.report-person[data-size='lg'] .report-avatar { width: 56px; height: 56px; border-radius: var(--radius-md); font-size: 22px; }
+.report-person[data-size='lg'] .report-person-copy strong { font: 700 18px/1.35 var(--font-sans); }
+.report-person[data-size='xl'] { gap: 16px; }
+.report-person[data-size='xl'] .report-avatar { width: 72px; height: 72px; border-radius: var(--radius-md); box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-people-fill); font-size: 28px; }
+.report-person[data-size='xl'] .report-person-copy strong { font: 700 28px/1.3 var(--font-sans); }
+.report-person[data-size='xl'] .report-person-copy small { font-size: 13px; }
+
+/* Editorial helpers: dotted-leader lists, ruled columns, the first-to-last span */
+.report-leader-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.report-leader-list > li { min-height: 32px; padding: 4px 0; align-items: center; }
+.report-leader-list > li + li { border-top: 1px solid var(--border); }
+.report-leader-list .ui-leader, .report-leader-row .ui-leader, .report-summary .ui-leader { transform: none; }
+.report-leader-row { margin: 0; align-items: center; }
+.report-leader-key { display: inline-flex; min-width: 0; align-items: center; gap: 10px; }
+.report-leader-index { min-width: 20px; flex: 0 0 auto; color: var(--muted-foreground); font: 400 13px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.report-leader-label { flex: 0 0 auto; color: var(--muted-foreground); font: var(--text-caption); }
+.report-leader-value { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 4px 12px; color: var(--foreground); font: 650 13px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; text-align: right; }
+.report-leader-value small { color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+.report-leader-count { color: var(--foreground); font: 650 13px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; text-align: right; }
+.report-phrase-text { min-width: 0; color: var(--foreground); font: 400 14px/1.5 var(--font-sans); overflow-wrap: anywhere; }
+.report-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 32px 48px; }
+.report-columns > * { position: relative; min-width: 0; }
+.report-columns > * + *::before { content: ''; position: absolute; top: 0; bottom: 0; left: -24px; width: 1px; background: var(--border); }
+.report-span { display: grid; gap: 8px; margin: 0; }
+.report-span-track { display: flex; min-height: 8px; align-items: center; }
+.report-span-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--accent-time-fill); }
+.report-span-line { height: 1px; flex: 1 1 auto; background: var(--rule-strong); }
+.report-span-dates { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--muted-foreground); font: var(--text-caption); font-variant-numeric: tabular-nums; }
+.report-heatmap { min-width: 0; margin: -6px; padding: 6px; overflow-x: auto; }
+.report-monthly { display: grid; min-width: 0; }
+
+/* 尾声: the summary index */
+.report-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); list-style: none; }
+.report-summary > li { min-height: 44px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.report-summary-label { color: var(--muted-foreground); font: var(--text-caption); }
+.report-summary-value { display: inline-flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 8px; }
+.report-summary-value .report-person { max-width: 140px; flex: 0 1 auto; }
+.report-summary-figure { color: var(--foreground); font: 650 14px/1.45 var(--font-sans); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+
+/* 聊天数据: 你 vs TA ledger */
+.report-versus { display: grid; gap: 10px; margin: 0; }
+.report-versus-head, .report-versus-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(72px, auto) minmax(0, 1fr); align-items: center; column-gap: 16px; }
+.report-versus-head { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.report-versus-name { min-width: 0; color: var(--foreground); font: 600 13px/1.4 var(--font-sans); }
+.report-versus-name[data-side='mine'] { text-align: right; }
+.report-versus-side { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.report-versus-side[data-side='mine'] { justify-content: flex-end; }
+.report-versus-side strong { flex: 0 0 auto; color: var(--foreground); font: 650 13px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
+.report-versus-track { display: flex; min-width: 0; height: 8px; flex: 1 1 auto; }
+.report-versus-side[data-side='mine'] .report-versus-track { justify-content: flex-end; }
+.report-versus-bar { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
+.report-versus-side[data-side='peer'] .report-versus-bar { background: var(--accent-people-fill); }
+.report-versus-label { display: inline-flex; justify-content: center; align-items: baseline; gap: 2px; color: var(--foreground); font: 600 12px/1.4 var(--font-sans); white-space: nowrap; }
+.report-versus-label small { color: var(--muted-foreground); font-weight: 400; }
+
+@container report-chapter (max-width: 560px) {
+  .report-columns, .report-summary { grid-template-columns: minmax(0, 1fr); }
+  .report-columns > * + *::before { top: -16px; right: 0; bottom: auto; left: 0; width: auto; height: 1px; }
+  .report-versus-head, .report-versus-row { column-gap: 8px; }
+}
+
+@media (max-width: 860px) {
+  .report-toolbar { padding: 8px 16px; }
+  .report-toolbar-actions { flex: 1 0 100%; }
+  .report-back { padding: 0 9px; }
+  .report-back-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Room on the right for the dots. */
+  .report-scroll { padding: 0 40px 64px; }
+}
+
+@media (max-width: 720px) {
+  .report-chapter { padding: 40px 24px 56px; }
+  .report-progress { margin-top: 48px; }
+}

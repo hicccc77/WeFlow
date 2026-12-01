@@ -1,0 +1,38 @@
+/* Share-image windows (聊天海报, AI 总结, AI 回复): the chrome uses app tokens; the picture carries its own palette per theme. */
+.share-window-body { display: grid; min-height: 0; flex: 1 1 auto; grid-template-columns: 240px minmax(0, 1fr); }
+.share-controls { display: flex; min-height: 0; flex-direction: column; gap: 14px; padding: 16px; overflow: auto; border-right: 1px solid var(--border); }
+.share-controls fieldset { margin: 0; padding: 0; border: 0; }
+.share-controls legend { margin-bottom: 8px; color: var(--muted-foreground); font-size: var(--font-caption); }
+.share-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.share-theme-swatch { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--foreground); font-size: var(--font-caption); cursor: pointer; }
+.share-theme-swatch[aria-pressed='true'] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.share-theme-swatch > span { position: relative; width: 18px; height: 18px; flex: 0 0 auto; overflow: hidden; border-radius: 50%; background: var(--share-backdrop); box-shadow: inset 0 0 0 1px var(--border); }
+.share-theme-swatch > span::after { position: absolute; inset: 5px; border-radius: 50%; background: var(--share-out); content: ''; }
+.share-toggle { display: flex; align-items: center; gap: 8px; color: var(--foreground); font-size: var(--font-caption); cursor: pointer; }
+.share-actions { display: flex; flex-direction: column; gap: 8px; }
+.share-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--foreground); font-size: 13px; cursor: pointer; }
+.share-actions button.is-primary { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
+.share-actions button:disabled { cursor: not-allowed; opacity: .5; }
+.share-notice { margin: 0; color: var(--primary-ink); font-size: var(--font-caption); line-height: 1.5; }
+.share-notice[data-tone='error'] { color: var(--destructive); }
+.share-hint { margin: auto 0 0; color: var(--muted-foreground); font-size: 11px; line-height: 1.5; }
+.share-preview { min-height: 0; overflow: auto; padding: 24px 24px 50vh; background: var(--muted); }
+
+/*
+ * Each theme's palette arrives as --share-* variables from SHARE_THEMES (share-model.ts).
+ * The capture takes exactly the .share-image box, so the backdrop is its own background
+ * (no outer shadow ring, no rounded outer corners showing the preview behind it) and the
+ * card sits inside it with room for its shadow.
+ */
+.share-image { width: 480px; margin: 0 auto; padding: 32px 26px 26px; background: var(--share-backdrop); color: var(--share-text); font-family: var(--font-sans); }
+.share-card { overflow: hidden; border-radius: 22px; background: var(--share-paper); box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--share-text) 40%, transparent), 0 2px 8px color-mix(in srgb, var(--share-text) 6%, transparent); }
+.share-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px 16px; border-bottom: 1px solid var(--share-line); }
+.share-head-mark { display: grid; flex: 0 0 auto; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--share-accent); color: var(--share-paper); box-shadow: 0 6px 14px -6px var(--share-accent); }
+.share-head-text { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.share-head-text strong { overflow: hidden; font-size: 16px; font-weight: 650; letter-spacing: .01em; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.share-head-text span { color: var(--share-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.share-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px 14px; border-top: 1px dashed var(--share-line); color: var(--share-muted); font-size: 11px; letter-spacing: .02em; }
+.share-brand { display: inline-flex; align-items: center; gap: 4px; color: var(--share-accent); font-size: 12px; font-weight: 650; letter-spacing: .04em; }
+
+/* App tokens re-pointed at the theme, for content drawn by shared components (Markdown, cards). */
+.share-themed { --foreground: var(--share-text); --muted-foreground: var(--share-muted); --border: var(--share-line); --primary: var(--share-accent); --primary-border: color-mix(in srgb, var(--share-accent) 45%, transparent); --primary-soft: color-mix(in srgb, var(--share-accent) 10%, transparent); --muted: color-mix(in srgb, var(--share-text) 6%, transparent); color: var(--share-text); }

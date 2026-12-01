@@ -1,0 +1,346 @@
+@import "tailwindcss";
+
+/* Neutral white and obsidian, with restrained champagne accents.
+   The shared semantic palette carries through every workspace and floating layer. */
+:root, :root[data-theme="light"] {
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #292a2e;
+  --card: #ffffff;
+  --card-foreground: #292a2e;
+  --sidebar: #f8f8f8;
+  --muted: #f1f1f1;
+  --muted-foreground: #696a73;
+  --border: #e7e7e7;
+  --nav-selected: #ededed;
+  --primary: #c9b89e;
+  --primary-ink: #806e51;
+  --primary-hover: #b9a68b;
+  --primary-foreground: #332a1c;
+  --primary-soft: #f4f4f4;
+  --primary-border: #d3ccc1;
+  --ring: #8a7655;
+  --destructive: #b3333b;
+  --destructive-soft: #fdeeee;
+  --destructive-border: #e8b2b5;
+  --on-danger: #ffffff;
+  --warning: #855b12;
+  --warning-soft: #fdf4e2;
+  --warning-border: #ddc28e;
+  --info: #2867a3;
+  --compose-send: #07824c;
+  --compose-send-hover: #066c40;
+  --compose-send-ink: #ffffff;
+  --compose-caret: #07a45a;
+  --info-soft: #e9f1fb;
+  /* Categorical chart hues in fixed order (validated for colour-vision
+     deficiency on --card); charts pair them with labelled legends. */
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
+  --chart-6: #008300;
+  --chart-7: #4a3aa7;
+  --chart-8: #e34948;
+  --chart-other: #9aa19e;
+  --location-sent: #95ec69;
+  --location-sent-foreground: #182514;
+  --location-sent-muted: #3b6029;
+  /* White canvas and neutral list surfaces; champagne is reserved for accents. */
+  --chat-canvas: #ffffff;
+  --bubble-in: #f5f5f5;
+  --bubble-out: #edf0f3;
+  --bubble-out-foreground: #292a2e;
+  --list-hover: #f5f5f5;
+  --list-pinned: #f8f8f8;
+  --list-pinned-hover: #efefef;
+  --list-selected: #ededed;
+  --list-selected-foreground: #35363b;
+  --avatar-fallback: #e9eaec;
+  --avatar-fallback-foreground: #62636b;
+  --shadow-color: rgb(25 26 32 / 8%);
+  --focus-shadow: rgb(128 96 61 / 16%);
+  /* Report inks: a strong rule, slate for time, brass for people (and the
+     second series), plus the opaque tooltip and the glass of floating layers. */
+  --rule-strong: #b9bbc0;
+  --accent-time: #4f6670;
+  --accent-time-fill: #577c8c;
+  --accent-time-soft: #e7edf0;
+  --accent-people: #806327;
+  --accent-people-fill: #a07b36;
+  --accent-people-soft: #f7f0e2;
+  --tooltip-surface: #ffffff;
+  --glass-surface: rgb(255 255 255 / 94%);
+  --glass-border: rgb(45 46 54 / 12%);
+  --glass-highlight: rgb(255 255 255 / 85%);
+  --shadow-rest: 0 1px 1.5px rgb(25 26 32 / 5%), 0 8px 22px -12px rgb(25 26 32 / 14%);
+  --shadow-overlay: inset 0 1px 0 var(--glass-highlight), 0 4px 12px -4px rgb(25 26 32 / 14%), 0 18px 44px -14px rgb(25 26 32 / 26%);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #191917;
+  --foreground: #eeeae2;
+  --card: #23231f;
+  --card-foreground: #eeeae2;
+  --sidebar: #151512;
+  --muted: #2d2c26;
+  --muted-foreground: #b5aea1;
+  --border: #3a3832;
+  --nav-selected: #2c2c2b;
+  --primary: #ddc397;
+  --primary-ink: #ddc397;
+  --primary-hover: #ead5b1;
+  --primary-foreground: #292216;
+  --primary-soft: #332c22;
+  --primary-border: #6d5a40;
+  --ring: #d4b58b;
+  --destructive: #f1a4a8;
+  --destructive-soft: #402a2d;
+  --destructive-border: #795057;
+  --on-danger: #301a1d;
+  --warning: #e5c087;
+  --warning-soft: #3a3123;
+  --warning-border: #736044;
+  --info: #9bc5f0;
+  --info-soft: #243646;
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --chart-4: #c98500;
+  --chart-5: #d55181;
+  --chart-6: #008300;
+  --chart-7: #9085e9;
+  --chart-8: #e66767;
+  --chart-other: #6c7471;
+  --location-sent: #244c35;
+  --location-sent-foreground: #e7eae9;
+  --location-sent-muted: #b5d2bd;
+  --chat-canvas: #191917;
+  --bubble-in: #272721;
+  --bubble-out: #65513a;
+  --bubble-out-foreground: #fff9ef;
+  --list-hover: #282721;
+  --list-pinned: #24241f;
+  --list-pinned-hover: #302e27;
+  --list-selected: #3a3023;
+  --list-selected-foreground: #ead5b4;
+  --avatar-fallback: #38352d;
+  --avatar-fallback-foreground: #d5c6ae;
+  --shadow-color: rgb(0 0 0 / 28%);
+  --focus-shadow: rgb(212 181 139 / 18%);
+  --rule-strong: #555044;
+  --accent-time: #a8c5cc;
+  --accent-time-fill: #7da7b5;
+  --accent-time-soft: #252f31;
+  --accent-people: #ddbd8a;
+  --accent-people-fill: #c3a06c;
+  --accent-people-soft: #332d22;
+  --tooltip-surface: #2b2a25;
+  --glass-surface: rgb(35 35 31 / 94%);
+  --glass-border: rgb(255 255 255 / 9%);
+  --glass-highlight: rgb(255 255 255 / 6%);
+  --shadow-rest: 0 1px 1.5px rgb(0 0 0 / 30%), 0 8px 22px -12px rgb(0 0 0 / 50%);
+  --shadow-overlay: inset 0 1px 0 var(--glass-highlight), 0 4px 12px -4px rgb(0 0 0 / 40%), 0 18px 44px -14px rgb(0 0 0 / 62%);
+}
+/* Theme-independent scale: radii, spacing, motion, layers, faces and type roles. */
+:root {
+
+  /* WeFlow X annual report palette, scoped to the report dialog by report-scenes.css. */
+  --report-night-bg: #050505;
+  --report-night-panel: #171411;
+  --report-night-ink: #fafaf8;
+  --report-night-muted: #b5afa6;
+  --report-gold: #c8aa72;
+  --report-gold-dim: #b8945a;
+  --report-paper: #ece8df;
+  --report-paper-ink: #1a1710;
+  --report-paper-muted: #6e6757;
+  --report-paper-gold: #795a2c;
+  --report-error: #f1a4a8;
+  --report-serif: Georgia, "Songti SC", SimSun, serif;
+
+  /* Resolved on the root before page-local compatibility aliases are applied. */
+  --weflow-lite-background: var(--background);
+  --weflow-lite-foreground: var(--foreground);
+  --weflow-lite-card: var(--card);
+  --weflow-lite-sidebar: var(--sidebar);
+  --weflow-lite-muted: var(--muted);
+  --weflow-lite-muted-foreground: var(--muted-foreground);
+  --weflow-lite-border: var(--border);
+  --weflow-lite-primary: var(--primary);
+  --weflow-lite-primary-ink: var(--primary-ink);
+  --weflow-lite-primary-hover: var(--primary-hover);
+  --weflow-lite-primary-foreground: var(--primary-foreground);
+  --weflow-lite-primary-soft: var(--primary-soft);
+  --weflow-lite-primary-border: var(--primary-border);
+  --weflow-lite-destructive: var(--destructive);
+  --weflow-lite-warning: var(--warning);
+  --weflow-lite-glass-surface: var(--glass-surface);
+  --weflow-lite-shadow-rest: var(--shadow-rest);
+  --weflow-lite-shadow-overlay: var(--shadow-overlay);
+  --brand-filter: none;
+  /* Appearance cards show both palettes regardless of the selected mode. */
+  --appearance-light: #ffffff;
+  --appearance-light-card: #ffffff;
+  --appearance-light-sidebar: #f8f8f8;
+  --appearance-light-rule: #c9b697;
+  --appearance-dark: #191917;
+  --appearance-dark-card: #23231f;
+  --appearance-dark-sidebar: #151512;
+  --appearance-dark-rule: #6d5a40;
+  /* Transfer message colors stay recognizable in both themes, as in WeChat. */
+  --transfer-pending: #f79c46;
+  --transfer-received: #fdce9d;
+  --transfer-returned: #fde1c3;
+  --transfer-expired: #e9cfb3;
+  --transfer-foreground: #ffffff;
+  --transfer-divider: rgb(255 255 255 / 20%);
+  --packet-background: #fa9d3b;
+  --packet-foreground: #ffffff;
+  --packet-received: #f8e2c6;
+  --packet-received-foreground: #82552c;
+  --packet-icon: #da4120;
+  --packet-flap: #ee5427;
+  --packet-coin: #ffd382;
+  --packet-divider: rgb(255 255 255 / 25%);
+  --location-pin: #22c55e;
+  --location-pin-outline: #ffffff;
+  /* Media controls overlay arbitrary imagery and retain a dark scrim in both themes. */
+  --media-surface: #202329;
+  --media-backdrop: #111111;
+  --media-foreground: #ffffff;
+  --media-muted-foreground: #c9ced5;
+  --media-overlay: rgb(0 0 0 / 60%);
+  --media-control-border: rgb(255 255 255 / 40%);
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --space: 8px;
+  --font-body: 14px;
+  --font-caption: 12px;
+  --sidebar-width: 200px;
+  --sidebar-collapsed-width: 64px;
+  /* Faces: the sans stack for text, Segoe UI Variable first for numerals. */
+  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  --font-display: "Segoe UI Variable", "Inter", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  --radius-xs: 4px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --sp-9: 96px;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(.4, 0, .2, 1);
+  --motion-fast: 120ms;
+  --motion-pop: 160ms;
+  --motion-page: 220ms;
+  --motion-slow: 240ms;
+  --motion-sidebar: 240ms;
+  --motion-slide: 260ms;
+  --z-sticky: 2;
+  --z-popover: 1000;
+  --z-tooltip: 1100;
+  /* WeFlow-Lite's own window title bar, and the system red of its close button in both themes. */
+  --titlebar-height: 48px;
+  --window-close: #c42b1c;
+  --window-close-foreground: #ffffff;
+  /* Every page's top bar: one height and one title inset from the pane edge. */
+  --masthead-height: 64px;
+  --masthead-inset: 24px;
+  /* Type roles as `font` shorthands. The shorthand resets font-variant-numeric,
+     so declare tabular-nums after `font:`. Letter-spacing per role is noted. */
+  --text-mega: 300 clamp(56px, 6.2vw, 88px)/1 var(--font-display);   /* -.035em */
+  --text-hero: 300 48px/1.05 var(--font-display);                    /* -.025em */
+  --text-large: 300 40px/1.15 var(--font-display);                   /* -.02em */
+  --text-figure: 400 28px/1.15 var(--font-display);                  /* -.015em */
+  --text-masthead: 600 20px/1.3 var(--font-sans);                    /* .01em */
+  --text-question: 700 24px/1.45 var(--font-sans);
+  --text-section: 650 17px/1.4 var(--font-sans);
+  --text-lead: 400 16px/1.85 var(--font-sans);
+  --text-body: 400 14px/1.7 var(--font-sans);
+  --text-label: 600 13px/1.4 var(--font-sans);                       /* .02em */
+  --text-caption: 400 12px/1.6 var(--font-sans);
+  --text-kicker: 600 11px/1.3 var(--font-sans);                      /* .16em */
+  --text-tick: 400 11px/1 var(--font-sans);
+}
+
+/* Map overlays keep a readable palette over externally supplied map tiles. */
+:root { --map-center-ink: #222; --map-paper: white; --map-pin: #d23336; --map-shadow: #0005; --map-credit-paper: #fffe; --map-credit-ink: #333; }
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  /* Keep Tailwind's rounded-lg at 8px; --radius-lg (16px) is the home-panel radius. */
+  --radius-lg: 0.5rem;
+}
+
+* { box-sizing: border-box; border-color: var(--border); }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+::selection { background: var(--primary-soft); color: var(--foreground); }
+* { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+input, select, textarea { color: var(--foreground); accent-color: var(--primary); }
+input::placeholder, textarea::placeholder { color: var(--muted-foreground); opacity: .85; }
+html, body, #root { width: 100%; min-width: 320px; min-height: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--font-body);
+}
+button, input, textarea, select { font: inherit; }
+button { color: inherit; }
+
+.spin { animation: weflow-lite-spin .8s linear infinite; }
+@keyframes weflow-lite-spin { to { transform: rotate(360deg); } }
+
+/* Shared motion, as zero-specificity defaults that a feature's own rules override.
+   Modal dialogs rise in over a fading backdrop, centred below the title bar, which stays
+   undimmed (WeFlow-Lite's window buttons ride in the top dialog meanwhile). */
+:where(dialog:modal) { inset-block-start: var(--titlebar-height); max-height: calc(100% - var(--titlebar-height) - 6px - 2em); animation: ui-dialog-in var(--motion-pop) var(--ease-out); }
+:where(dialog:modal)::backdrop { inset-block-start: var(--titlebar-height); animation: ui-backdrop-in var(--motion-slow) var(--ease-out); }
+@keyframes ui-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes ui-backdrop-in { from { opacity: 0; } }
+/* Disclosures open and close smoothly instead of jumping. */
+@supports selector(::details-content) {
+  details::details-content { block-size: 0; overflow-y: clip; interpolate-size: allow-keywords; transition: block-size var(--motion-slow) var(--ease-out), content-visibility var(--motion-slow) allow-discrete; }
+  details[open]::details-content { block-size: auto; }
+}
+/* Floating layers can cover the title bar; there they must stay clickable, not drag the window.
+   A separate window's page root is no layer: as a no-drag ancestor, Chromium shifts its scrolled
+   content's region up over the title bar, which then stops dragging (record-window.ts). */
+body > :not(#root, .record-window-root), dialog, [role='menu'], [role='listbox'], [role='dialog'], [popover] { -webkit-app-region: no-drag; app-region: no-drag; }
+/* A theme switch cross-fades the whole window (appearance.ts). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--motion-slow); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  details::details-content { transition: none !important; }
+}
+/* Keep renderer failures readable while the failed business tree is unmounted. */
+.application-error { display: grid; place-items: center; min-height: 100vh; padding: 32px; background: var(--background); color: var(--foreground); }
+.application-error > div { max-width: 560px; }
+.application-error h1 { font-size: 22px; margin-bottom: 12px; }
+.application-error button { margin: 12px 0; padding: 8px 16px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.application-error pre { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 12px; }

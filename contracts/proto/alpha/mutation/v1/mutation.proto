@@ -1,0 +1,237 @@
+syntax = "proto3";
+
+package alpha.mutation.v1;
+
+// A closed semantic operation set. Callers never submit table names, column
+// names, SQL fragments, or filesystem paths through this contract.
+enum MessageMutationKind {
+  MESSAGE_MUTATION_KIND_UNSPECIFIED = 0;
+  MESSAGE_MUTATION_KIND_EDIT_TEXT = 1;
+  MESSAGE_MUTATION_KIND_EDIT_SOURCE = 2;
+  MESSAGE_MUTATION_KIND_EDIT_TIMESTAMP = 3;
+  MESSAGE_MUTATION_KIND_DELETE_SYSTEM = 4;
+  MESSAGE_MUTATION_KIND_EDIT_FIELDS = 5;
+  MESSAGE_MUTATION_KIND_RESTORE_ORIGINAL = 6;
+  // Appends one text row next to the located anchor message. The value is the
+  // text; fields carry create_time (unix seconds), is_sender (1 self, 0 peer)
+  // and an optional real server_id from a delivered send receipt.
+  MESSAGE_MUTATION_KIND_INSERT_TEXT = 7;
+  // Appends the private retained media identified by an opaque SHA-256 ref in
+  // text. No fields, paths, SQL or caller-provided XML are accepted.
+  MESSAGE_MUTATION_KIND_PERSIST_DELIVERED_MEDIA = 8;
+}
+
+message MessageMutationField {
+  string name = 1;
+  oneof value {
+    string text = 10;
+    int64 integer = 11;
+  }
+}
+
+message MessageMutationSpec {
+  string account_id = 1;
+  string conversation_id = 2;
+  uint64 local_id = 3;
+  MessageMutationKind kind = 4;
+
+  oneof value {
+    string text = 10;
+    int64 timestamp_unix_ms = 11;
+  }
+  repeated MessageMutationField fields = 12;
+  // Optional operation reference used by restore_original. The current
+  // message locator remains authoritative and must match the original edit.
+  string restore_operation_id = 13;
+  // INSERT_TEXT alone also accepts local_id=0 with an empty locator and a
+  // SHA-256 delivery_id text field: Native resolves a conversation insertion
+  // target. Every existing-row operation still needs the exact opaque locator.
+  // Native-issued opaque exact-row locator; never a path, table name or SQL.
+  string mutation_locator = 14;
+}
+
+// Public receipts contain hashes rather than the original message body. The
+// direct adapter keeps the first pre-edit value in its dedicated local restore
+// table; that value never crosses Native IPC or enters the public receipt.
+message MessageMutationReceipt {
+  string operation_id = 1;
+  string permit_id = 2;
+  MessageMutationKind kind = 3;
+  string account_id = 4;
+  string conversation_id = 5;
+  uint64 local_id = 6;
+  bytes before_sha256 = 7;
+  bytes after_sha256 = 8;
+  uint32 affected_rows = 9;
+  int64 committed_at_unix_ms = 10;
+  // INSERT_TEXT keeps local_id bound to the anchor; this identifies the new row.
+  // Zero for the other mutation kinds.
+  uint64 inserted_local_id = 11;
+}
+
+// Maintenance of the existing six-edit journal, not a seventh edit or a new
+// commercial feature. Each call binds a fresh operation/permit. The old journal
+// ID is a delivery-permit digest and is never the current operation UUID.
+enum ResourceMaintenanceAction {
+  RESOURCE_MAINTENANCE_ACTION_UNSPECIFIED = 0;
+  RESOURCE_MAINTENANCE_ACTION_INSPECT = 1;
+  RESOURCE_MAINTENANCE_ACTION_RECONCILE = 2;
+}
+enum ResourceMaintenanceState {
+  RESOURCE_MAINTENANCE_STATE_UNSPECIFIED = 0;
+  RESOURCE_MAINTENANCE_STATE_NONE = 1;
+  RESOURCE_MAINTENANCE_STATE_PENDING = 2;
+  RESOURCE_MAINTENANCE_STATE_COMPLETED = 3;
+}
+message ResourceMaintenanceSpec {
+  string account_id = 1;
+  string conversation_id = 2;
+  uint64 local_id = 3;
+  ResourceMaintenanceAction action = 4;
+  // Empty for inspect; exact lowercase 64-hex old journal ID for reconcile.
+  string expected_journal_operation = 5;
+  string mutation_locator = 6;
+}
+message ResourceMaintenanceReceipt {
+  string operation_id = 1;
+  string permit_id = 2;
+  string account_id = 3;
+  string conversation_id = 4;
+  uint64 local_id = 5;
+  ResourceMaintenanceAction action = 6;
+  string journal_operation = 7;
+  ResourceMaintenanceState state = 8;
+  // False for inspect or an already-completed historical acknowledgement.
+  // A completed record is not proof of the current resource's content.
+  bool committed = 9;
+  int64 observed_at_unix_ms = 10;
+}
+
+// Read-only startup discovery for the currently opened account. It never
+// returns a locator or grants a write operation; the user must select a
+// current message and run the explicit maintenance flow.
+message PendingMessageResource {
+  string conversation_id = 1;
+  uint64 local_id = 2;
+  string journal_operation = 3;
+  int64 created_at_unix_ms = 4;
+}
+message PendingMessageResourceDiscovery {
+  repeated PendingMessageResource items = 1;
+  bool complete = 2;
+  uint32 inspected_sources = 3;
+  int64 observed_at_unix_ms = 4;
+}
+
+// Persistent Moments protection is a closed operation set. Callers choose an
+// action and account only; target database/table/column names are resolved by
+// the Native allow-list and never supplied across the public bridge.
+enum MomentsAntiDeleteAction {
+  MOMENTS_ANTI_DELETE_ACTION_UNSPECIFIED = 0;
+  MOMENTS_ANTI_DELETE_ACTION_STATUS = 1;
+  MOMENTS_ANTI_DELETE_ACTION_INSTALL = 2;
+  MOMENTS_ANTI_DELETE_ACTION_UNINSTALL = 3;
+}
+
+message MomentsAntiDeleteSpec {
+  string account_id = 1;
+  MomentsAntiDeleteAction action = 2;
+}
+
+message MomentsAntiDeleteStatus {
+  bool detected = 1;
+  bool usable = 2;
+  bool enabled = 3;
+  bool verified = 4;
+  string target_table = 5;
+  string shadow_table = 6;
+  string trigger_name = 7;
+  uint64 retained_rows = 8;
+  string error_code = 9;
+  // Another tool's delete block on the same table, read by name only:
+  // "weflow" for WeFlow's block_delete_SnsTimeLine, else empty.
+  string external_protection = 10;
+  // While the local write gate is closed: the retention writer's own load or
+  // policy code (e.g. WCDB_WRITER_ABI_INVALID, WCDB_WRITER_POLICY_DISABLED),
+  // for diagnostics only. Empty when writes are allowed or from older Native.
+  string writer_error_code = 11;
+}
+
+message MomentsAntiDeleteResult {
+  MomentsAntiDeleteStatus status = 1;
+  string operation_id = 2;
+  string permit_id = 3;
+}
+
+// Explicit local preservation for one account/conversation. No caller supplies
+// a database, table, trigger name, or SQL. Clearing history is separate from
+// uninstalling capture and requires its own one-shot permit.
+enum MessageAntiRecallAction {
+  MESSAGE_ANTI_RECALL_ACTION_UNSPECIFIED = 0;
+  MESSAGE_ANTI_RECALL_ACTION_STATUS = 1;
+  MESSAGE_ANTI_RECALL_ACTION_INSTALL = 2;
+  MESSAGE_ANTI_RECALL_ACTION_UNINSTALL = 3;
+  MESSAGE_ANTI_RECALL_ACTION_CLEAR = 4;
+}
+
+message MessageAntiRecallSpec {
+  string account_id = 1;
+  string conversation_id = 2;
+  MessageAntiRecallAction action = 3;
+}
+
+message MessageAntiRecallStatus {
+  bool detected = 1;
+  bool usable = 2;
+  bool enabled = 3;
+  bool verified = 4;
+  uint32 known_tables = 5;
+  uint32 protected_tables = 6;
+  uint64 retained_rows = 7;
+  uint64 confirmed_rows = 8;
+  uint64 dropped_rows = 9;
+  bool partial = 10;
+  string error_code = 11;
+  // Another tool's anti-recall triggers on this conversation's tables, read by
+  // name only: "weflow" (anti_revoke_*) or "wf-recall" (wf_recall_*), else empty.
+  string external_protection = 12;
+  // How many of known_tables carry them.
+  uint32 external_tables = 13;
+  // While the local write gate is closed: the retention writer's own load or
+  // policy code, as in MomentsAntiDeleteStatus.writer_error_code.
+  string writer_error_code = 14;
+}
+
+message MessageAntiRecallResult {
+  MessageAntiRecallStatus status = 1;
+  string operation_id = 2;
+  string permit_id = 3;
+}
+
+// One conversation of a status batch. A conflict that fails the single status
+// call becomes this entry's status.error_code; the other entries stay readable.
+message MessageAntiRecallConversationStatus {
+  string conversation_id = 1;
+  MessageAntiRecallStatus status = 2;
+}
+
+// Original raw/compressed/packed bytes stay in the encrypted source's Alpha
+// preservation table. Native performs bounded decoding for this display DTO.
+// A delete or a type=10000 replacement alone is not confirmed withdrawal.
+message MessageRecallRecord {
+  string record_id = 1;
+  string conversation_id = 2;
+  uint64 original_local_id = 3;
+  string original_server_id = 4;
+  int64 original_sent_at_unix_ms = 5;
+  int64 original_source_type = 6;
+  string original_sender = 7;
+  string original_text = 8;
+  int64 captured_at_unix_ms = 9;
+  int64 confirmed_at_unix_ms = 10;
+  string confirmation = 11;
+  string provenance = 12;
+  bool compressed_content_retained = 13;
+  bool packed_info_retained = 14;
+  string decode_error_code = 15;
+}

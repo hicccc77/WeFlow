@@ -1,0 +1,67 @@
+/* Tooltips: opaque surface, arrow, hover bridge, body layout and the InfoHint button. Tokens only. */
+.ui-tooltip { position: fixed; z-index: var(--z-tooltip); top: 0; left: 0; max-width: var(--ui-tooltip-max, 280px); padding: 8px 10px;
+  border: 1px solid var(--glass-border); border-radius: 10px; background: var(--tooltip-surface); box-shadow: var(--shadow-overlay);
+  color: var(--foreground); font: 400 12px/1.55 var(--font-sans); overflow-wrap: anywhere; pointer-events: auto;
+  transform: translate3d(var(--ui-x, 0), var(--ui-y, 0), 0); --chart-ink: var(--primary); }
+.ui-tooltip[data-state='measuring'] { visibility: hidden; }
+.ui-tooltip[data-state='closing'] { pointer-events: none; }
+.ui-tooltip[data-chart='true'] { min-width: 148px; pointer-events: none; }
+/* Slide between marks only once the first placement has painted. */
+.ui-tooltip[data-chart='true'][data-settled='true'] { transition: transform 90ms var(--ease-out); }
+.ui-tooltip[data-chart='true']::before { display: none; }
+/* The mark is out of sight (scrolled away or under a sticky bar): never cling to the window edge. */
+.ui-tooltip[data-detached='true'] { visibility: hidden; }
+.ui-tooltip[data-accent='time'] { --chart-ink: var(--accent-time-fill); }
+.ui-tooltip[data-accent='people'] { --chart-ink: var(--accent-people-fill); }
+/* Hover bridge: covers the gap toward the anchor. */
+.ui-tooltip::before { content: ''; position: absolute; }
+.ui-tooltip[data-side='top']::before { top: 100%; right: 0; left: 0; height: 10px; }
+.ui-tooltip[data-side='bottom']::before { right: 0; bottom: 100%; left: 0; height: 10px; }
+.ui-tooltip[data-side='left']::before { top: 0; bottom: 0; left: 100%; width: 10px; }
+.ui-tooltip[data-side='right']::before { top: 0; right: 100%; bottom: 0; width: 10px; }
+/* Arrow: a 10px square with two visible borders, rotated. */
+.ui-tooltip-arrow { position: absolute; width: 10px; height: 10px; border: 1px solid var(--glass-border); background: var(--tooltip-surface); transform: rotate(45deg); }
+.ui-tooltip[data-side='top'] .ui-tooltip-arrow { bottom: -6px; left: calc(var(--ui-arrow) - 5px); border-top-color: transparent; border-left-color: transparent; border-radius: 0 0 2px 0; }
+.ui-tooltip[data-side='bottom'] .ui-tooltip-arrow { top: -6px; left: calc(var(--ui-arrow) - 5px); border-right-color: transparent; border-bottom-color: transparent; border-radius: 2px 0 0 0; }
+.ui-tooltip[data-side='left'] .ui-tooltip-arrow { top: calc(var(--ui-arrow) - 5px); right: -6px; border-bottom-color: transparent; border-left-color: transparent; border-radius: 0 2px 0 0; }
+.ui-tooltip[data-side='right'] .ui-tooltip-arrow { top: calc(var(--ui-arrow) - 5px); left: -6px; border-top-color: transparent; border-right-color: transparent; border-radius: 0 0 0 2px; }
+.ui-tooltip[data-side='top'] { --ui-enter: 0 4px; }
+.ui-tooltip[data-side='bottom'] { --ui-enter: 0 -4px; }
+.ui-tooltip[data-side='left'] { --ui-enter: 4px 0; }
+.ui-tooltip[data-side='right'] { --ui-enter: -4px 0; }
+.ui-tooltip[data-state='open'] { animation: ui-tip-in 140ms var(--ease-out) both; }
+.ui-tooltip[data-state='closing'] { animation: ui-tip-out 90ms var(--ease-in) both; }
+@keyframes ui-tip-in { from { opacity: 0; translate: var(--ui-enter); } to { opacity: 1; translate: 0 0; } }
+@keyframes ui-tip-out { to { opacity: 0; } }
+
+/* Body: title pill, label · leader · value rows, free text. */
+.ui-tooltip-title { display: inline-flex; height: 20px; max-width: 100%; align-items: center; margin-bottom: 6px; padding: 0 8px; overflow: hidden;
+  border-radius: var(--radius-pill); background: var(--muted); color: var(--muted-foreground); font-size: 11px; font-weight: 600;
+  font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.ui-tooltip-rows { display: grid; min-width: 168px; gap: 3px; }
+.ui-tooltip-row { display: grid; grid-template-columns: auto minmax(12px, 1fr) auto; align-items: baseline; gap: 6px; }
+.ui-tooltip-key { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
+.ui-tooltip-leader { border-bottom: 1px dotted color-mix(in srgb, var(--muted-foreground) 45%, transparent); transform: translateY(-3px); }
+.ui-tooltip-value { color: var(--foreground); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ui-tooltip-swatch { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 2px; background: var(--chart-ink); }
+.ui-tooltip-swatch[data-swatch='first'] { background: var(--primary); }
+.ui-tooltip-swatch[data-swatch='second'] { background: var(--accent-people-fill); }
+.ui-tooltip-swatch[data-swatch='tone-1'] { background: var(--chart-1); }
+.ui-tooltip-swatch[data-swatch='tone-2'] { background: var(--chart-2); }
+.ui-tooltip-swatch[data-swatch='tone-3'] { background: var(--chart-3); }
+.ui-tooltip-swatch[data-swatch='tone-4'] { background: var(--chart-4); }
+.ui-tooltip-swatch[data-swatch='tone-5'] { background: var(--chart-5); }
+.ui-tooltip-swatch[data-swatch='tone-6'] { background: var(--chart-6); }
+.ui-tooltip-swatch[data-swatch='tone-7'] { background: var(--chart-7); }
+.ui-tooltip-swatch[data-swatch='tone-8'] { background: var(--chart-8); }
+.ui-tooltip-swatch[data-swatch='other'] { background: var(--chart-other); }
+.ui-tooltip-text { max-width: 32em; margin: 0; color: var(--foreground); line-height: 1.65; }
+.ui-tooltip-title + .ui-tooltip-text { margin-top: 0; }
+.ui-tooltip-rows + .ui-tooltip-text { margin-top: 6px; }
+
+/* InfoHint: a quiet "i" that turns primary while its explanation shows. */
+.ui-info-hint { display: inline-grid; width: 24px; height: 24px; flex: 0 0 auto; place-items: center; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted-foreground); cursor: help; vertical-align: middle;
+  transition: color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+.ui-info-hint:hover, .ui-info-hint[data-open='true'] { background: var(--muted); color: var(--primary-ink); }
+.ui-info-hint:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }

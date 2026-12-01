@@ -1,0 +1,176 @@
+/* Scene presentation adapted from WeFlow X's AnnualReportWindow and DualReportWindow. */
+.report-shell[data-report-kind] {
+  color-scheme: dark;
+  --background: var(--report-night-bg);
+  --card: var(--report-night-bg);
+  --foreground: var(--report-night-ink);
+  --muted: var(--report-night-panel);
+  --muted-foreground: var(--report-night-muted);
+  --primary: var(--report-gold);
+  --primary-ink: var(--report-gold);
+  --primary-hover: var(--report-gold-dim);
+  --primary-foreground: var(--report-night-bg);
+  --primary-soft: var(--report-night-panel);
+  --primary-border: color-mix(in srgb, var(--primary) 45%, var(--card));
+  --accent-time: var(--report-gold);
+  --accent-time-fill: var(--report-gold-dim);
+  --accent-time-soft: var(--report-night-panel);
+  --accent-people: var(--report-gold);
+  --accent-people-fill: var(--report-gold-dim);
+  --accent-people-soft: var(--report-night-panel);
+  --ring: var(--report-gold);
+  --border: color-mix(in srgb, var(--primary) 24%, var(--card));
+  --rule-strong: color-mix(in srgb, var(--primary) 42%, var(--card));
+  --glass-surface: var(--report-night-panel);
+  --glass-border: var(--border);
+  --tooltip-surface: var(--report-night-panel);
+  --destructive: var(--report-error);
+  --destructive-soft: var(--report-night-panel);
+  --destructive-border: color-mix(in srgb, var(--destructive) 38%, var(--card));
+  --warning: var(--report-gold);
+  --warning-soft: var(--report-night-panel);
+  --warning-border: var(--rule-strong);
+  --info: var(--report-gold);
+  --info-soft: var(--report-night-panel);
+  color: var(--foreground);
+}
+
+.report-shell[data-report-kind] .report-body { container-type: size; }
+.report-shell[data-report-kind] .report-scroll { padding: 0; overscroll-behavior: contain; scroll-snap-type: y proximity; }
+.report-shell[data-exporting='true'] .report-scroll { scroll-snap-type: none; }
+.report-shell[data-report-kind] .report-status { width: min(880px, calc(100% - 48px)); }
+.report-shell[data-report-kind] .report-chapters { max-width: none; }
+.report-shell[data-report-kind] .report-close { color: var(--primary); border: 1px solid var(--primary-border); }
+.report-shell[data-report-kind] [data-report-chapter] {
+  min-height: 100cqh;
+  justify-content: center;
+  padding: clamp(32px, 6vh, 64px) clamp(48px, calc((100cqw - 880px) / 2), 32vw);
+  border-bottom: 1px solid var(--border);
+  background: radial-gradient(ellipse at 50% 112%, color-mix(in srgb, var(--primary) 11%, var(--card)), var(--card) 68%);
+  scroll-snap-align: start;
+}
+
+.report-shell[data-report-kind] .report-chapter-kicker {
+  align-self: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  color: var(--primary-ink);
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: .22em;
+}
+.report-shell[data-report-kind] .report-chapter-kicker .ui-info-hint { margin: 0; }
+.report-shell[data-report-kind] .report-chapter > h2 {
+  align-self: center;
+  margin: 0;
+  text-align: center;
+  font: 500 clamp(24px, 3vw, 44px)/1.3 var(--report-serif);
+  overflow-wrap: anywhere;
+}
+.report-shell[data-report-kind] .report-chapter-headline { justify-content: center; }
+.report-shell[data-report-kind] .report-chapter-headline > .report-figure { justify-items: center; text-align: center; }
+.report-shell[data-report-kind] .report-chapter-headline > .report-figure .report-figure-value { justify-content: center; }
+.report-shell[data-report-kind] .report-chapter-lead { align-self: center; text-align: center; }
+.report-shell[data-report-kind] .report-figure strong { color: var(--primary-ink); }
+.report-shell[data-report-kind] .report-chapter-folio { color: var(--muted-foreground); }
+
+.report-shell[data-report-kind] [data-report-chapter='cover'] {
+  isolation: isolate;
+  align-items: center;
+  gap: clamp(16px, 4vh, 36px);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--primary) 15%, var(--card)), var(--card) 67%);
+}
+.report-shell[data-report-kind] [data-report-chapter='cover']::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  background-image:
+    radial-gradient(circle at 17% 29%, var(--report-gold-dim) 0 .6px, transparent 1.3px),
+    radial-gradient(circle at 76% 63%, var(--report-gold) 0 .7px, transparent 1.4px),
+    radial-gradient(circle at 64% 19%, var(--report-night-muted) 0 .55px, transparent 1.2px);
+  background-size: 73px 109px, 197px 157px, 131px 89px;
+  mask-image: radial-gradient(ellipse, var(--report-night-bg), transparent 80%);
+  opacity: .5;
+}
+.report-shell[data-report-kind] [data-report-chapter='cover']::after {
+  width: clamp(96px, 16vw, 220px);
+  height: 1px;
+  margin-top: clamp(4px, 3vh, 28px);
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--primary) 38%, transparent);
+  content: '';
+}
+.report-shell[data-report-kind='annual'] [data-report-chapter='cover'] > h2 {
+  color: var(--primary);
+  font-size: clamp(42px, min(16vw, 27cqh), 180px);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+}
+.report-shell[data-report-kind='dual'] [data-report-chapter='cover'] > h2 {
+  color: var(--primary);
+  font-size: clamp(32px, 6vw, 80px);
+}
+.report-shell[data-report-kind='dual'] .report-cover-pair { justify-content: center; }
+.report-shell[data-report-kind='dual'] [data-report-chapter='cover'] .report-chapter-headline { flex-direction: column; align-items: center; }
+.report-shell[data-report-kind='annual'] [data-report-chapter='overview'] .report-figure strong,
+.report-shell[data-report-kind='annual'] [data-report-chapter='rhythm'] .report-figure strong {
+  font: 500 clamp(40px, 9vw, 108px)/1 var(--report-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.report-shell[data-report-kind='annual'] [data-report-chapter='rhythm'] { background: radial-gradient(ellipse at 50% 36%, var(--report-night-panel), var(--card) 66%); }
+
+.report-style-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 3vw, 40px); }
+.report-shell[data-report-kind] .report-chapter .report-chapter {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+}
+.report-shell[data-report-kind] .report-chapter .report-chapter .report-figure strong { font-size: clamp(24px, 4vw, 52px); }
+.report-shell[data-report-kind] .report-chapter .report-chapter > h3 { margin: 0; text-align: center; font: var(--text-section); }
+
+.report-shell[data-report-kind='annual'] [data-report-chapter='closing'] {
+  color-scheme: light;
+  --card: var(--report-paper);
+  --foreground: var(--report-paper-ink);
+  --muted-foreground: var(--report-paper-muted);
+  --muted: color-mix(in srgb, var(--report-paper-ink) 7%, var(--card));
+  --primary: var(--report-paper-gold);
+  --primary-ink: var(--report-paper-gold);
+  --accent-people: var(--report-paper-gold);
+  --accent-people-fill: var(--report-paper-gold);
+  --accent-people-soft: var(--muted);
+  --border: color-mix(in srgb, var(--primary) 28%, var(--card));
+  --rule-strong: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+.report-shell[data-report-kind='annual'] [data-report-chapter='closing'] > .report-chapter-headline strong {
+  color: var(--foreground);
+  font: 600 clamp(36px, 8vw, 96px)/1.05 var(--report-serif);
+}
+.report-receipt {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 18px 0;
+  border-block: 1px solid var(--rule-strong);
+  text-align: center;
+}
+.report-receipt dt { color: var(--muted-foreground); font: var(--text-caption); }
+.report-receipt dd { margin: 6px 0 0; color: var(--primary-ink); font: 500 clamp(16px, 3vw, 30px)/1.35 var(--report-serif); overflow-wrap: anywhere; }
+
+@container report-chapter (max-width: 640px) {
+  .report-style-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .report-shell[data-report-kind] [data-report-chapter] { padding-inline: 24px 44px; }
+  .report-shell[data-report-kind] .report-dots { right: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .report-shell[data-report-kind] .report-scroll { scroll-snap-type: none; }
+}

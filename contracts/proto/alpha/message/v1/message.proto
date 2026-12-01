@@ -1,0 +1,388 @@
+syntax = "proto3";
+
+package alpha.message.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/security/v1/security.proto";
+
+// Message operations are deliberately separate from the UI and licensing
+// layers. A Host receives only Native-issued tickets and opaque object refs.
+service LoginCaptureWorker {
+  rpc StartCapture(StartLoginCaptureRequest) returns (StartLoginCaptureResponse);
+  rpc WatchCapture(WatchLoginCaptureRequest) returns (stream LoginCaptureEvent);
+  rpc ReportActivity(ReportLoginActivityRequest) returns (ReportLoginActivityResponse);
+  rpc CancelCapture(CancelLoginCaptureRequest) returns (CancelLoginCaptureResponse);
+}
+
+service MessageWorker {
+  rpc OpenSession(OpenSendSessionRequest) returns (OpenSendSessionResponse);
+  rpc CloseSession(CloseSendSessionRequest) returns (CloseSendSessionResponse);
+  rpc Submit(SendMessageRequest) returns (SendMessageResponse);
+  rpc Watch(WatchSendRequest) returns (stream SendEvent);
+  rpc Cancel(CancelSendRequest) returns (CancelSendResponse);
+}
+
+enum LoginCaptureMode {
+  LOGIN_CAPTURE_MODE_UNSPECIFIED = 0;
+  LOGIN_CAPTURE_MODE_WINDOW_ACTIVITY = 1;
+}
+
+enum LoginCapturePromptAction {
+  LOGIN_CAPTURE_PROMPT_ACTION_UNSPECIFIED = 0;
+  LOGIN_CAPTURE_PROMPT_ACTION_OPEN_LOGGED_IN_WINDOW = 1;
+  LOGIN_CAPTURE_PROMPT_ACTION_SEND_TEXT_OR_OPEN_CHAT = 2;
+  LOGIN_CAPTURE_PROMPT_ACTION_OPEN_CHAT = 3;
+  LOGIN_CAPTURE_PROMPT_ACTION_SEND_PROBE_TEXT = 4;
+}
+
+enum LoginActivityKind {
+  LOGIN_ACTIVITY_KIND_UNSPECIFIED = 0;
+  LOGIN_ACTIVITY_KIND_TEXT_SENT = 1;
+  LOGIN_ACTIVITY_KIND_CHAT_OPENED = 2;
+}
+
+enum MessageCapability {
+  MESSAGE_CAPABILITY_UNSPECIFIED = 0;
+  MESSAGE_CAPABILITY_TEXT = 1;
+  MESSAGE_CAPABILITY_IMAGE = 2;
+  MESSAGE_CAPABILITY_FILE = 3;
+  MESSAGE_CAPABILITY_BATCH = 4;
+  MESSAGE_CAPABILITY_OPERATION = 5;
+}
+
+enum MessageTargetKind {
+  MESSAGE_TARGET_KIND_UNSPECIFIED = 0;
+  MESSAGE_TARGET_KIND_WXID = 1;
+  MESSAGE_TARGET_KIND_FILE_HELPER = 2;
+  MESSAGE_TARGET_KIND_ROOM = 3;
+}
+
+enum SendState {
+  SEND_STATE_UNSPECIFIED = 0;
+  SEND_STATE_QUEUED = 1;
+  SEND_STATE_RUNNING = 2;
+  SEND_STATE_DELIVERED = 3;
+  SEND_STATE_FAILED = 4;
+  SEND_STATE_CANCEL_REQUESTED = 5;
+  SEND_STATE_CANCELED = 6;
+  // The operation was admitted but its outcome is unconfirmed. Read results;
+  // never turn this state into a new send or a definite failure.
+  SEND_STATE_UNKNOWN = 7;
+}
+
+enum DeliveryStatus {
+  DELIVERY_STATUS_UNSPECIFIED = 0;
+  DELIVERY_STATUS_ACCEPTED = 1;
+  DELIVERY_STATUS_DELIVERED = 2;
+  DELIVERY_STATUS_REJECTED = 3;
+}
+
+message WechatLoginTarget {
+  uint32 process_id = 1;
+  string account_id = 2;
+  bytes binary_fingerprint = 3;
+  string version_label = 4;
+}
+
+message StartLoginCaptureRequest {
+  string run_id = 1;
+  WechatLoginTarget target = 2;
+  LoginCaptureMode mode = 3;
+  alpha.security.v1.MaterialIngestTicket ingest_ticket = 4;
+  uint32 timeout_seconds = 5;
+}
+
+message StartLoginCaptureResponse {
+  string capture_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+}
+
+message WatchLoginCaptureRequest {
+  string capture_id = 1;
+  uint64 after_event_seq = 2;
+}
+
+message LoginCaptureProgress {
+  LoginCaptureMode mode = 1;
+  uint32 completed_steps = 2;
+  uint32 total_steps = 3;
+  string message_key = 4;
+}
+
+message LoginCapturePrompt {
+  LoginCapturePromptAction action = 1;
+  string message_key = 2;
+  int64 expires_at_unix_ms = 3;
+}
+
+message LoginActivityObserved {
+  LoginActivityKind kind = 1;
+  bytes evidence_sha256 = 2;
+}
+
+message LoginCaptureEvidence {
+  string adapter_id = 1;
+  bytes binary_fingerprint = 2;
+  uint32 observed_event_count = 3;
+  bool same_request_verified = 4;
+}
+
+message LoginCaptureFeatureMatch {
+  string feature_id = 1;
+  uint32 match_count = 2;
+  bytes code_fingerprint = 3;
+  bool runtime_observed = 4;
+}
+
+message LoginCaptureCompleted {
+  // Secret bytes remain in Native SecurityVault; only the descriptor crosses
+  // this protocol boundary.
+  alpha.security.v1.MaterialBundleDescriptor sealed_bundle = 1;
+  LoginCaptureEvidence evidence = 2;
+}
+
+message LoginCaptureFailed {
+  alpha.common.v1.AlphaError error = 1;
+}
+
+message LoginCaptureEvent {
+  string capture_id = 1;
+  uint64 event_seq = 2;
+  uint64 created_at_unix_ms = 3;
+  oneof event {
+    LoginCaptureProgress progress = 10;
+    LoginCapturePrompt prompt = 11;
+    LoginActivityObserved activity_observed = 12;
+    LoginCaptureCompleted completed = 13;
+    LoginCaptureFailed failed = 14;
+    LoginCaptureFeatureMatch feature_match = 15;
+  }
+}
+
+message ReportLoginActivityRequest {
+  string capture_id = 1;
+  LoginActivityKind kind = 2;
+  bytes evidence_sha256 = 3;
+}
+
+message ReportLoginActivityResponse {
+  bool accepted = 1;
+  alpha.common.v1.AlphaError error = 2;
+}
+
+message CancelLoginCaptureRequest {
+  string capture_id = 1;
+  string reason_code = 2;
+}
+
+message CancelLoginCaptureResponse {
+  bool cancellation_requested = 1;
+  alpha.common.v1.AlphaError error = 2;
+}
+
+message OpenSendSessionRequest {
+  // The Native broker authenticates and unwraps this ticket. The Message Host
+  // never receives a database key, session key, cookie or material blob.
+  alpha.security.v1.MaterialDeliveryTicket delivery_ticket = 1;
+}
+
+message OpenSendSessionResponse {
+  string session_id = 1;
+  alpha.security.v1.MaterialBundleDescriptor bundle = 2;
+  repeated MessageCapability capabilities = 3;
+  alpha.common.v1.AlphaError error = 4;
+}
+
+message CloseSendSessionRequest {
+  string session_id = 1;
+  string reason_code = 2;
+}
+
+message CloseSendSessionResponse {
+  alpha.common.v1.AlphaError error = 1;
+}
+
+message MessageTarget {
+  MessageTargetKind kind = 1;
+  string value = 2;
+}
+
+message NormalizedTarget {
+  MessageTargetKind kind = 1;
+  string value = 2;
+  string canonical = 3;
+}
+
+message TextContent {
+  string text = 1;
+}
+
+// An object_ref is an Engine/ArtifactStore reference, never a local path or
+// raw file bytes. The digest is required for non-text content.
+message ImageContent {
+  string object_ref = 1;
+  string media_type = 2;
+  bytes content_sha256 = 3;
+  uint64 size_bytes = 4;
+}
+
+message FileContent {
+  string object_ref = 1;
+  string media_type = 2;
+  bytes content_sha256 = 3;
+  uint64 size_bytes = 4;
+  string display_name = 5;
+}
+
+message BatchContent {
+  repeated MessageContent items = 1;
+}
+
+// Semantic operation v2. Endpoints, wire numbers, protocol XML and credentials
+// belong to the private owner. Media refs identify bounded account-owned uploads.
+message OperationContent {
+  string action = 1;
+  string text = 2;
+  repeated string mentions = 3;
+  string title = 4;
+  string description = 5;
+  string url = 6;
+  string display_name = 7;
+  string mime_type = 8;
+  string object_ref = 9;
+  uint64 size_bytes = 10;
+  string raw_sha256 = 11;
+  string message_id = 12;
+  string client_message_id = 13;
+  uint32 created_at = 14;
+  string sender = 15;
+  string sender_display_name = 16;
+  string quoted_text = 17;
+  uint32 quoted_type = 18;
+  string moment_id = 19;
+  uint32 comment_id = 20;
+  string native_url = 21;
+  string transaction_id = 22;
+  string invalid_time = 23;
+  string preparation_id = 24;
+  bool confirmed = 25;
+  uint32 duration_ms = 26;
+  uint32 width = 27;
+  uint32 height = 28;
+  string quoted_kind = 29;
+  ContactCardContent contact = 30;
+  LocationCardContent location = 31;
+  MusicCardContent music = 32;
+  MiniProgramCardContent mini_program = 33;
+  string thumb_url = 34;
+  string source_username = 35;
+  string source_name = 36;
+  // Opaque original user message content from the read-only source capability.
+  // The public shell never parses it into provider requests.
+  string source_content = 37;
+  string source_kind = 38;
+  repeated HistoryRecordContent records = 39;
+}
+message HistoryRecordContent {
+  string kind = 1; string content = 2; string sender = 3; string sender_name = 4;
+  uint32 created_at = 5; string local_id = 6; string server_id = 7;
+  string sender_avatar_url = 8;
+}
+
+message ContactCardContent {
+  string username = 1; string nickname = 2; string alias = 3;
+  string avatar_url = 4; string signature = 5; string province = 6; string city = 7; string country = 8;
+}
+message LocationCardContent {
+  string latitude = 1; string longitude = 2; string label = 3; string name = 4; uint32 scale = 5;
+}
+message MusicCardContent {
+  string title = 1; string artist = 2; string url = 3; string data_url = 4; string low_data_url = 5; string thumb_url = 6;
+}
+message MiniProgramCardContent {
+  string app_id = 1; string app_username = 2; string title = 3; string description = 4; string page_path = 5; string thumb_url = 6; uint32 version = 7;
+}
+
+message MessageContent {
+  oneof kind {
+    TextContent text = 1;
+    ImageContent image = 2;
+    FileContent file = 3;
+    BatchContent batch = 4;
+    OperationContent operation = 5;
+  }
+}
+
+message SendMessageRequest {
+  string run_id = 1;
+  string session_id = 2;
+  string idempotency_key = 3;
+  MessageTarget target = 4;
+  MessageContent content = 5;
+  // SHA-256 of the canonical MessageContent encoding implemented by the Host.
+  bytes content_sha256 = 6;
+  repeated MessageCapability requested_capabilities = 7;
+  int64 deadline_unix_ms = 8;
+}
+
+message SendMessageResponse {
+  string send_id = 1;
+  NormalizedTarget normalized_target = 2;
+  bytes content_sha256 = 3;
+  SendState state = 4;
+  bool deduplicated = 5;
+  alpha.common.v1.AlphaError error = 6;
+}
+
+message WatchSendRequest {
+  string send_id = 1;
+  uint64 after_event_seq = 2;
+}
+
+message SendProgress {
+  SendState state = 1;
+  uint32 completed_steps = 2;
+  uint32 total_steps = 3;
+  string message_key = 4;
+}
+
+message DeliveryReceipt {
+  string receipt_id = 1;
+  string send_id = 2;
+  NormalizedTarget target = 3;
+  bytes content_sha256 = 4;
+  string provider_message_id = 5;
+  DeliveryStatus status = 6;
+  int64 accepted_at_unix_ms = 7;
+  int64 delivered_at_unix_ms = 8;
+}
+
+message SendFailed {
+  alpha.common.v1.AlphaError error = 1;
+}
+
+message SendCanceled {
+  string reason_code = 1;
+}
+
+message SendEvent {
+  string send_id = 1;
+  uint64 event_seq = 2;
+  uint64 created_at_unix_ms = 3;
+  oneof event {
+    SendProgress progress = 10;
+    DeliveryReceipt delivered = 11;
+    SendFailed failed = 12;
+    SendCanceled canceled = 13;
+  }
+}
+
+message CancelSendRequest {
+  string send_id = 1;
+  string reason_code = 2;
+}
+
+message CancelSendResponse {
+  bool cancellation_requested = 1;
+  alpha.common.v1.AlphaError error = 2;
+}

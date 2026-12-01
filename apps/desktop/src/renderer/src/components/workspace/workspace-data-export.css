@@ -1,0 +1,18 @@
+.workspace-export-flow { display: grid; gap: 12px; }
+.workspace-export-flow > p { margin: 0; line-height: 1.6; }
+.workspace-export-step { margin: 0; padding: 12px; border: 1px solid var(--border, #dfe4e9); border-radius: 10px; min-width: 0; }
+.workspace-export-step legend { padding: 0 6px; font-weight: 600; }
+.workspace-export-step label { display: block; margin: 8px 0; }
+.workspace-export-path { overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; }
+.workspace-export-primary { font-weight: 600; padding: 9px 14px; }
+.voice-batch-panel button.workspace-export-primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.voice-batch-panel button.workspace-export-primary:not(:disabled):hover { background: var(--primary-hover); }
+.workspace-export-secondary { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border, #dfe4e9); }
+.workspace-export-secondary > summary { cursor: pointer; font-weight: 500; }
+.workspace-export-secondary[open] > summary { margin-bottom: 12px; }
+.workspace-export-notice, .workspace-workflow-feedback { padding: 12px; border: 1px solid var(--border, #dfe4e9); border-radius: 8px; line-height: 1.6; overflow-wrap: anywhere; }
+.workspace-workflow-feedback p { margin: 0; }
+.workspace-workflow-feedback details { margin-top: 8px; font-size: 12px; }
+.workspace-workflow-feedback pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.workspace-export-status { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.workspace-export-empty { padding: 14px 0; color: var(--muted-foreground, #666); line-height: 1.6; }

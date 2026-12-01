@@ -1,0 +1,1896 @@
+syntax = "proto3";
+import "alpha/common/v1/database_backup.proto";
+
+package alpha.native.v1;
+
+import "alpha/common/v1/common.proto";
+import "alpha/mutation/v1/mutation.proto";
+import "alpha/security/v1/security.proto";
+
+// Used both on Engine<->native-host IPC and as the payload behind the single
+// alpha_native_get_api vtable request function. Every operation is a typed oneof.
+service NativeBroker {
+  rpc Call(NativeCallRequest) returns (NativeCallResponse);
+  rpc OpenStream(OpenNativeStreamRequest) returns (OpenNativeStreamResponse);
+  rpc ReadStream(ReadNativeStreamRequest) returns (ReadNativeStreamResponse);
+  rpc CloseStream(CloseNativeStreamRequest) returns (CloseNativeStreamResponse);
+}
+
+message NativeHelloRequest {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string engine_build_id = 3;
+  bytes engine_nonce = 4;
+}
+
+message NativeHelloResponse {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  string host_build_id = 3;
+  string native_build_id = 4;
+  string wcdb_vendor_id = 5;
+  repeated string supported_schema_profiles = 6;
+  bytes host_nonce = 7;
+}
+
+message DiscoverAccountsRequest {
+  string source_location_id = 1;
+}
+
+message DiscoveredAccount {
+  string account_id = 1;
+  string source_profile = 2;
+  string subject_id = 3;
+  string display_name = 4;
+  // Canonical session database path stays on the private Native/Engine link;
+  // it is used to register the source and is never projected to Renderer.
+  string source_location = 5;
+  // Stable SHA-256 identity of the canonical database file instance. Content
+  // changes from normal WAL activity do not rotate this identity.
+  bytes database_identity = 6;
+}
+
+message DiscoverAccountsResponse {
+  repeated DiscoveredAccount accounts = 1;
+}
+
+message OpenAccountRequest {
+  string account_id = 1;
+  alpha.security.v1.SecretRef database_key = 2;
+  // Alpha-owned sealed snapshot path for this account. Native Host validates
+  // the path against its fixed snapshot root before calling the DataAdapter.
+  string source_location = 3;
+  bytes database_identity = 4;
+}
+
+message OpenAccountResponse {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string schema_profile = 3;
+}
+
+message CloseAccountRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+}
+
+message CloseAccountResponse {}
+
+// Read-only query calls use the process-local handle issued by OpenAccount.
+// The handle and generation never cross the Engine/Renderer boundary; they
+// are carried only on the private Engine <-> Native Host transport.
+message ListConversationsRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  // Absent preserves the complete legacy directory. Present requires paged response.
+  optional uint32 page_size = 3;
+  uint32 offset = 4;
+}
+
+message NativeConversationRecord {
+  string id = 1;
+  string display_name = 2;
+  int64 last_activity_unix_ms = 3;
+  string preview = 4;
+  uint32 kind = 5;
+  string avatar_uri = 6;
+  optional int64 sort_timestamp = 7;
+  optional bool is_folded = 8;
+  optional bool is_pinned = 9;
+  // Raw contact.db biz_info.type for gh_ sessions; absent when not recorded.
+  optional int64 official_account_type = 10;
+  // SessionTable.unread_count; absent when the source has no such column.
+  optional uint32 unread_count = 11;
+  // Do-not-disturb: groups chat_room_notify == 0, others contact.flag bit 0x200;
+  // absent without contact metadata.
+  optional bool is_muted = 12;
+}
+
+message ListConversationsResponse {
+  repeated NativeConversationRecord items = 1;
+  optional bool has_more = 2;
+  // Opaque revision of the session source, used to reject a mixed full walk.
+  bytes source_revision = 3;
+}
+
+message ListMessagesRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string conversation_id = 3;
+  uint32 limit = 4;
+  uint32 offset = 5;
+  bool ascending = 6;
+  // Optional exclusive lower bound, applied in the database before pagination.
+  // -1 requests all nonnegative times in canonical time order; absent is legacy.
+  optional int64 after_unix_ms = 7;
+  // Stable continuation pages use the private V3 adapter request. Offset must
+  // be zero when continuation is present; old positional callers remain valid.
+  bool stable_page = 8;
+  string continuation = 9;
+  optional int64 before_unix_ms = 10;
+  // Locate (chat-navigation-v1 §2): only the rows of this WeChat server_id,
+  // in page order, with their page keys. No bound, continuation or offset;
+  // limit 1..=16. Needs native capability bit 16 (ALPHA_WCDB_MESSAGES_V5).
+  optional uint64 server_id = 11;
+  // Type browse (message-type-browse-v1, native capability bit 19). A
+  // category id (media, file, link, music, mini-program, transaction) selects
+  // WeChat message types inside the data host. A conversation page keeps the
+  // ordinary order, ids and page keys; `browse_sender_id` and the inclusive
+  // `browse_from_unix_ms`/`browse_to_unix_ms` only filter. Needs
+  // stable_page; no offset, after/before bound or server_id.
+  string browse_category = 12;
+  string browse_sender_id = 13;
+  optional int64 browse_from_unix_ms = 14;
+  optional int64 browse_to_unix_ms = 15;
+  // §2: every conversation's media (category media, image or video) through
+  // message_resource.db, newest first. conversation_id is then an optional
+  // filter and `continuation` the previous response's `browse_next` or an
+  // item's key; items carry their own conversation_id, and continuation_keys
+  // the walk key right after each item.
+  bool browse_account_media = 16;
+  // Account media only: empty/all, direct or group; native MEDIA_WALL_V2.
+  string browse_conversation_scope = 17;
+}
+
+message ListMessagesResponse {
+  repeated NativeMessageRecord items = 1;
+  optional int64 applied_after_unix_ms = 2;
+  // Aligned with items; only private read keys, never source paths/edit tokens.
+  repeated string continuation_keys = 3;
+  optional int64 applied_before_unix_ms = 4;
+  // Echoed only by a data host that applied server_id; an older one ignores
+  // the field and would return an ordinary page.
+  optional uint64 applied_server_id = 5;
+  // Echoed only by a data host that applied browse_category; an older one
+  // ignores the request field and would return an ordinary page.
+  string applied_browse_category = 6;
+  // Account media only: where the walk continues, empty at its end. A walk
+  // cut short by its time budget may return fewer items with a nonempty key.
+  string browse_next = 7;
+  string applied_conversation_scope = 8;
+}
+
+message SearchMessagesRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string query = 3;
+  string conversation_id = 4;
+  uint32 limit = 5;
+  uint32 offset = 6;
+  bool ascending = 7;
+  bool group_by_conversation = 8;
+  string sender_id = 9;
+  optional int64 from_unix_ms = 10;
+  optional int64 to_unix_ms = 11;
+}
+
+message NativeSearchResult {
+  string id = 1;
+  string conversation_id = 2;
+  int64 sent_at_unix_ms = 3;
+  uint64 source_type = 4;
+  string sender_id = 5;
+  string text = 6;
+  // True only when id is the exact message read identity, not an FTS local id.
+  bool exact_identity = 7;
+  uint64 match_count = 8;
+}
+
+message SearchMessagesResponse {
+  repeated NativeSearchResult items = 1;
+}
+
+// Version-tolerant projections for the auxiliary WeChat databases.  The
+// canonical fields below cover the stable identity/time/content surface while
+// `fields` preserves every source column (including columns introduced by a
+// newer WeChat build) without exposing an arbitrary SQL interface.
+message NativeField {
+  string name = 1;
+  string value = 2;
+  // 0=null, 1=text, 2=integer, 3=float, 4=blob-hex, 5=redacted/truncated.
+  uint32 value_kind = 3;
+  bool truncated = 4;
+}
+
+// Presence opts into the classified address book; omission preserves legacy reads.
+message ContactDirectoryFilter {
+  // friend, group, enterprise_friend, enterprise_group, official, service,
+  // former_friend, blocked. Empty means select none, never select all.
+  repeated string categories = 1;
+  // Present only on contact export pages (data runtime contact-export-v1).
+  // They page a snapshot of their own, apart from interactive browsing, in
+  // smaller pages, and each item carries ContactExportDetails.
+  ContactExportScope export_scope = 2;
+}
+
+message ContactExportScope {
+  // Decoded profile facts; never common groups, group facts or friend requests.
+  bool include_profile = 1;
+  // The locally cached head image (head_image.db); never downloads.
+  bool include_avatar = 2;
+}
+
+message ClassifiedContact {
+  NativeContactRecord contact = 1;
+  string category = 2;
+  string official_account_kind = 3;
+  // Only on export pages; never on ordinary directory pages.
+  ContactExportDetails export_details = 4;
+}
+
+message ContactExportDetails {
+  // With include_profile, when contact.db has a row for the username:
+  // gender, signature, region, add scene/time, description, labels and
+  // enterprise name. Common groups, group facts and friend requests stay empty.
+  NativeContactProfile profile = 1;
+  // With include_avatar: the cached head image, at most 256 KiB; empty when
+  // none is cached.
+  bytes avatar = 2;
+  // image/jpeg, image/png, image/gif, image/webp or image/bmp; empty exactly
+  // when avatar is.
+  string avatar_mime_type = 3;
+}
+
+message ContactCategoryCount {
+  string category = 1;
+  uint32 count = 2;
+}
+
+message ContactDirectoryPage {
+  repeated ClassifiedContact items = 1;
+  // Counts match the keyword across every category, before category/page filtering.
+  repeated ContactCategoryCount counts = 2;
+  uint32 total = 3;
+  bool has_more = 4;
+}
+
+message ListContactsRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string query = 3;
+  uint32 limit = 4;
+  uint32 offset = 5;
+  bool ascending = 6;
+  ContactDirectoryFilter directory = 7;
+  // Presence asks for exact usernames instead of a page; query, offset and
+  // directory must then be empty and limit is ignored.
+  ContactLookup lookup = 8;
+}
+
+message ContactLookup {
+  // 1..=500 distinct usernames, each 1..=256 bytes without control characters.
+  repeated string usernames = 1;
+}
+
+message ContactLookupResult {
+  // At most one record per asked username, in asked order; usernames with
+  // neither a contact nor a stranger row are absent.
+  repeated NativeContactRecord items = 1;
+}
+
+message NativeContactRecord {
+  string username = 1;
+  string display_name = 2;
+  string alias = 3;
+  string remark = 4;
+  string nickname = 5;
+  string avatar_ref = 6;
+  uint32 local_type = 7;
+  uint64 flags = 8;
+  string source_table = 9;
+  repeated NativeField fields = 10;
+  // Remote public avatar for sharing; avatar_ref may instead be a local raster.
+  string remote_avatar_ref = 11;
+}
+
+message ListContactsResponse {
+  repeated NativeContactRecord items = 1;
+  string source_database = 2;
+  string source_table = 3;
+  ContactDirectoryPage directory = 4;
+  // Set exactly when the request carried `lookup`; a data host that predates
+  // the lookup leaves it unset.
+  ContactLookupResult lookup = 5;
+}
+
+// One contact's or group's profile, decoded by the data owner. Callers never
+// receive extra_buffer, flag bits or SQL rows; empty/zero means not recorded.
+message GetContactProfileRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  // Exact username, 1..=256 bytes, no control characters.
+  string username = 3;
+  // 0 means 20; at most 100.
+  uint32 common_group_limit = 4;
+}
+
+message NativeContactGroupRef {
+  string username = 1;
+  // Remark, nickname, or the username when the group has no name.
+  string display_name = 2;
+  string avatar_ref = 3;
+}
+
+// One friend request exchanged with the contact, as WeChat recorded it.
+message NativeFriendVerification {
+  // 0 when not recorded.
+  int64 sent_at_unix_ms = 1;
+  // True when the account owner sent the request.
+  bool outgoing = 2;
+  // Decoded greeting text; never the stored XML. Empty when none was kept.
+  string content = 3;
+  // WeChat add-scene code; 0 when not recorded.
+  uint32 scene = 4;
+}
+
+message NativeContactProfile {
+  string username = 1;
+  // 0 unknown, 1 male, 2 female.
+  uint32 gender = 2;
+  string signature = 3;
+  // Localized "国家 省 市"; parts the owner cannot localize stay raw.
+  string region = 4;
+  // Raw values as WeChat stored them (ISO country code, English names).
+  string region_country = 5;
+  string region_province = 6;
+  string region_city = 7;
+  // WeChat add-scene code; 0 when not recorded.
+  uint32 add_scene = 8;
+  // WeChat wording, or a neutral label for codes WeChat does not name;
+  // empty only when add_scene is 0.
+  string add_scene_label = 9;
+  // 0 when not recorded.
+  int64 added_at_unix_ms = 10;
+  string description = 11;
+  repeated string labels = 12;
+  // OpenIM / WeCom corporation name, without the leading @.
+  string enterprise_name = 13;
+  string big_avatar_ref = 14;
+  repeated NativeContactGroupRef common_groups = 15;
+  // Every shared group, including any beyond common_groups.
+  uint32 common_group_count = 16;
+  bool common_groups_truncated = 17;
+  // Groups only.
+  uint32 member_count = 18;
+  string owner_username = 19;
+  string announcement = 20;
+  // People only: the newest friend requests (at most 20), newest first.
+  repeated NativeFriendVerification friend_verifications = 21;
+  // Every recorded request, including any beyond friend_verifications.
+  uint32 friend_verification_count = 22;
+}
+
+message GetContactProfileResponse {
+  // False when neither a contact row nor a group record exists.
+  bool found = 1;
+  NativeContactProfile profile = 2;
+}
+
+message ListMomentsRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string username = 3;
+  string keyword = 4;
+  int64 start_time_unix_ms = 5;
+  int64 end_time_unix_ms = 6;
+  uint32 limit = 7;
+  uint32 offset = 8;
+  bool ascending = 9;
+  bool retained_only = 10;
+}
+
+message NativeMomentRecord {
+  string id = 1;
+  string username = 2;
+  string nickname = 3;
+  int64 created_at_unix_ms = 4;
+  uint32 type = 5;
+  string text = 6;
+  string raw_xml = 7;
+  string source_table = 8;
+  repeated NativeField fields = 9;
+}
+
+message ListMomentsResponse {
+  repeated NativeMomentRecord items = 1;
+  string source_database = 2;
+  string source_table = 3;
+  // Echoed by the data owner after reading the retained snapshot source.
+  bool retained_only = 4;
+}
+
+// Everyone with at least one non-cover row (cover updates, type 7, excluded)
+// in the account's moments timeline, with post counts, newest first by count.
+// Contact fields are filled from the contact table when the author is a
+// contact; is_contact=false rows carry only the timeline's own data.
+message ListMomentAuthorsRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  // 1..=5000; 0 means 5000.
+  uint32 limit = 3;
+}
+
+message NativeMomentAuthorRecord {
+  string username = 1;
+  // Author nickname from their newest post's XML; empty when absent.
+  string nickname = 2;
+  uint32 post_count = 3;
+  // Newest non-cover post time; 0 when unknown.
+  int64 latest_at_unix_ms = 4;
+  bool is_contact = 5;
+  string remark = 6;
+  string contact_nickname = 7;
+  string alias = 8;
+  string avatar_ref = 9;
+  string quan_pin = 10;
+  string remark_quan_pin = 11;
+}
+
+message ListMomentAuthorsResponse {
+  repeated NativeMomentAuthorRecord items = 1;
+  // Sum of post_count over every author, including any beyond the limit.
+  uint64 total_posts = 2;
+  // More authors exist than were returned.
+  bool truncated = 3;
+  string source_database = 4;
+  string source_table = 5;
+}
+
+message ListFavoritesRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  // -1 means all types; other values are matched against the source `type`.
+  int32 type = 3;
+  uint32 limit = 4;
+  uint32 offset = 5;
+  bool ascending = 6;
+  // Feed reads: skip the per-item source message lookup and media locator
+  // probes (`source_lookup` / `media_objects` stay empty).
+  bool skip_source_context = 7;
+  // Bounded keyword matched by the data owner against title, description and
+  // content; '' means no keyword. At most 512 UTF-8 bytes.
+  string query = 8;
+  // Also return `type_counts`, `total` and `tags`.
+  bool include_type_counts = 9;
+  // Only favorites bound to this tag (fav_tag_db_item local id); 0 = any.
+  uint64 tag_id = 10;
+}
+
+message FavoriteTypeCount {
+  int32 type = 1;
+  uint32 count = 2;
+}
+
+// A user-defined favorite tag in WeChat's own order (seq, then local id).
+message FavoriteTag {
+  uint64 id = 1;
+  string name = 2;
+  // Favorites bound to the tag that match `query`, across every type and
+  // regardless of the tag filter.
+  uint32 count = 3;
+}
+
+message NativeFavoriteRecord {
+  string id = 1;
+  uint32 type = 2;
+  int64 updated_at_unix_ms = 3;
+  string title = 4;
+  string description = 5;
+  string source_id = 6;
+  string from_username = 7;
+  string content_xml = 8;
+  string source_table = 9;
+  repeated NativeField fields = 10;
+  NativeFavoriteSourceLookup source_lookup = 11;
+  repeated NativeFavoriteMediaObject media_objects = 12;
+  bool details_truncated = 13;
+}
+
+// Metadata-only exact matches for the favorite's original message. Message
+// bodies remain behind the normal message query boundary so CDN material is
+// never copied into the favorite projection.
+message NativeFavoriteSourceMessage {
+  string id = 1;
+  string local_id = 2;
+  string source_id = 3;
+  string conversation_id = 4;
+  uint32 source_type = 5;
+  int64 sent_at_unix_ms = 6;
+  string sender_id = 7;
+  uint32 direction = 8;
+}
+
+message NativeFavoriteSourceLookup {
+  repeated NativeFavoriteSourceMessage matches = 1;
+  bool ambiguous = 2;
+  bool has_more = 3;
+  uint32 next_offset = 4;
+  bool scan_complete = 5;
+  uint32 shards_scanned = 6;
+}
+
+enum NativeFavoriteMediaStatus {
+  NATIVE_FAVORITE_MEDIA_STATUS_UNSPECIFIED = 0;
+  NATIVE_FAVORITE_MEDIA_STATUS_LOCATED = 1;
+  NATIVE_FAVORITE_MEDIA_STATUS_NOT_FOUND = 2;
+  NATIVE_FAVORITE_MEDIA_STATUS_UNSUPPORTED = 3;
+  NATIVE_FAVORITE_MEDIA_STATUS_AMBIGUOUS = 4;
+}
+
+// Each locator id is keyed by Native Host and maps to one verified internal
+// candidate. Database ids, table names and relative/absolute paths stay on the
+// private side of that mapping.
+message NativeFavoriteMediaLocator {
+  string opaque_id = 1;
+  uint64 size_bytes = 2;
+  uint32 confidence = 3;
+  repeated string evidence = 4;
+  string source_locator = 5;
+}
+
+message NativeFavoriteMediaObject {
+  uint32 content_ordinal = 1;
+  string data_id = 2;
+  string role = 3;
+  string media_kind = 4;
+  string content_md5 = 5;
+  uint64 declared_size = 6;
+  repeated NativeFavoriteMediaLocator locators = 7;
+  bool ambiguous = 8;
+  NativeFavoriteMediaStatus status = 9;
+}
+
+message ListFavoritesResponse {
+  repeated NativeFavoriteRecord items = 1;
+  string source_database = 2;
+  string source_table = 3;
+  // Only with include_type_counts: favorites matching `query` and the tag
+  // filter, per type and in total, before the type filter.
+  repeated FavoriteTypeCount type_counts = 4;
+  uint32 total = 5;
+  // Another row exists after this page for the same type, tag and query.
+  bool has_more = 6;
+  // Only with include_type_counts: every tag of the account.
+  repeated FavoriteTag tags = 7;
+}
+
+message ListGeneralRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  // Empty selects the audited forensic table allow-list.
+  string table_name = 3;
+  string query = 4;
+  uint32 limit = 5;
+  uint32 offset = 6;
+  bool ascending = 7;
+}
+
+message NativeGeneralRecord {
+  string table_name = 1;
+  string id = 2;
+  int64 event_at_unix_ms = 3;
+  string actor = 4;
+  string content = 5;
+  repeated NativeField fields = 6;
+}
+
+message ListGeneralResponse {
+  repeated NativeGeneralRecord items = 1;
+  string source_database = 2;
+}
+
+// A bounded, one-shot voice material read. The bytes stay on the private
+// Engine <-> Native Host pipe and are immediately staged into the transcription
+// worker; they are never projected to Renderer or persisted in run events.
+message ReadVoiceBlobRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string conversation_id = 3;
+  int64 create_time = 4;
+  int32 local_id = 5;
+  int64 server_id = 6;
+  repeated string identity_candidates = 7;
+  // Optional source-enforced bound (1..8 MiB). Requires bounded-voice Native
+  // capability; absent preserves the legacy 32 MiB voice-read contract.
+  optional uint32 maximum_bytes = 8;
+}
+
+message ReadVoiceBlobResponse {
+  bytes voice_data = 1;
+  // Present only after Native V2 confirmed the exact requested source bound.
+  optional uint32 applied_maximum_bytes = 2;
+}
+
+// Active WeChat ASR retired; existing transcript and ReadVoiceBlob remain.
+
+message VerifyLeaseRequest {
+  alpha.security.v1.SignedLease lease = 1;
+  alpha.security.v1.DeviceProof device_proof = 2;
+}
+
+message VerifyLeaseResponse {
+  alpha.security.v1.EntitlementSnapshot entitlements = 1;
+  uint64 native_session_generation = 2;
+}
+
+message SignDeviceProofRequest {
+  alpha.security.v1.DeviceProofPayload payload = 1;
+}
+
+message SignDeviceProofResponse {
+  alpha.security.v1.DeviceProof proof = 1;
+}
+
+enum NativeDeviceProofIdentityState {
+  NATIVE_DEVICE_PROOF_IDENTITY_STATE_UNSPECIFIED = 0;
+  NATIVE_DEVICE_PROOF_IDENTITY_STATE_READY = 1;
+  NATIVE_DEVICE_PROOF_IDENTITY_STATE_NOT_CONFIGURED = 2;
+  NATIVE_DEVICE_PROOF_IDENTITY_STATE_UNSUPPORTED_PLATFORM = 3;
+  NATIVE_DEVICE_PROOF_IDENTITY_STATE_UNSUPPORTED_ARCHITECTURE = 4;
+  NATIVE_DEVICE_PROOF_IDENTITY_STATE_KEY_INVALID = 5;
+  NATIVE_DEVICE_PROOF_IDENTITY_STATE_PROVIDER_UNAVAILABLE = 6;
+}
+
+message GetDeviceProofIdentityRequest {}
+
+// Public metadata only. Windows x64 defaults to a non-exportable CNG P-256 key:
+// Microsoft Platform Crypto Provider is preferred and Microsoft Software Key
+// Storage Provider is the explicitly reported fallback. `seed-file-ed25519`
+// remains an opt-in compatibility/fixture provider. Private key material and
+// persisted key names never cross this projection.
+message GetDeviceProofIdentityResponse {
+  NativeDeviceProofIdentityState state = 1;
+  string key_id = 2;
+  string key_purpose = 3;
+  string algorithm = 4;
+  bytes public_key = 5;
+  bytes public_key_sha256 = 6;
+  string protection = 7;
+  string provider_name = 8;
+  bool hardware_backed = 9;
+  string error_code = 10;
+}
+
+message AuthorizeOperationRequest {
+  string run_id = 1;
+  string required_feature = 2;
+  bytes operation_digest = 3;
+  string resource_ref = 4;
+  uint64 native_session_generation = 5;
+}
+
+message AuthorizeOperationResponse {
+  alpha.security.v1.OperationPermit permit = 1;
+}
+
+message IssueMaterialDeliveryTicketRequest {
+  string bundle_id = 1;
+  string target_biz_host_session_id = 2;
+  alpha.security.v1.OperationPermit permit = 3;
+  string audience = 4;
+  uint32 ttl_seconds = 5;
+}
+
+message IssueMaterialDeliveryTicketResponse {
+  alpha.security.v1.MaterialDeliveryTicket ticket = 1;
+}
+
+message IssueMaterialIngestTicketRequest {
+  string account_id = 1;
+  bytes target_binary_fingerprint = 2;
+  string material_kind = 3;
+  uint32 ttl_seconds = 4;
+  string bundle_id = 5;
+}
+
+message IssueMaterialIngestTicketResponse {
+  alpha.security.v1.MaterialIngestTicket ticket = 1;
+}
+
+// Engine requests this short-lived ticket before a Key Worker or manual-key
+// importer sends exactly one database key to the dedicated Vault stdio pipe.
+// The ticket MAC is minted and verified by Native Host; its key never crosses
+// either private transport.
+message IssueSecretIngestTicketRequest {
+  string owner_ref = 1;
+  uint32 ttl_seconds = 2;
+  string secret_kind = 3;
+}
+
+message IssueSecretIngestTicketResponse {
+  alpha.security.v1.SecretIngestTicket ticket = 1;
+}
+
+message DeleteImageKeyRequest {
+  alpha.security.v1.SecretRef image_key = 1;
+  string account_id = 2;
+}
+
+message DeleteImageKeyResponse {
+  bool deleted = 1;
+}
+
+message ResolveImageMediaRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  alpha.security.v1.SecretRef image_key = 3;
+  NativeMediaRef source = 4;
+  int64 sent_at_unix_ms = 5;
+  string account_id = 6;
+  optional bool prefer_live = 7;
+  optional bool allow_remote = 8;
+  // Owning conversation username. WeChat stores message attachments under
+  // msg/attach/{md5(username)}/{yyyy-MM}; empty for non-message sources.
+  string conversation_id = 9;
+  // Interactive chat previews only. Source decodes, WXGF conversion and
+  // sticker/thumbnail downloads continue on Native media workers and the call
+  // answers NATIVE_IMAGE_MEDIA_PENDING (transient, retryable) instead of
+  // holding the serial Native channel. Unset callers wait for the result.
+  optional bool allow_deferred = 10;
+  // Favorite feed object: an `md5:` locator without a conversation or HD
+  // re-check. `source.media_kind` is `image` (cache, hardlink-mapped and
+  // message attachments, then the favorite store), or `video`, `voice` or
+  // `file` (cache, then the favorite store; voice first reads the message
+  // media database by `favorite_source_server_id`). Store lookups use the
+  // persisted favorite object index; while it is built the call answers
+  // NATIVE_IMAGE_MEDIA_INDEX_PENDING (transient, retryable). A ready video or
+  // voice clip is a playback object (`video/mp4`, `audio/silk`, `audio/wav`),
+  // a file an attachment object (`application/octet-stream`); `media.media_kind`
+  // echoes the requested kind.
+  optional bool favorite_store = 11;
+  // Voice favorites only: the server id of the favorited voice message.
+  optional int64 favorite_source_server_id = 12;
+  // A 实况照片 the caller is about to play: after resolving the picture,
+  // publish the motion clip a Motion Photo carries after its JPEG as a
+  // playback object (`av/<sha256>.mp4`) and answer it in `live_video`.
+  optional bool live_video = 13;
+}
+
+message ResolveImageMediaResponse {
+  NativeMediaRef media = 1;
+  string opaque_id = 2;
+  // `full` or `thumbnail` after a prefer_live (explicit HD) lookup; empty when
+  // the object came from caches or a non-message source.
+  string rendition = 3;
+  // Only for `live_video`: the clip (`video`, `video/mp4`), absent when the
+  // resolved picture holds none (WeChat keeps no separate local clip file).
+  NativeMediaRef live_video = 4;
+}
+
+// A read-only cache probe for one message page. No source lookup, decoding,
+// network, index construction, or key acquisition is allowed on this call.
+message PeekCachedMediaItem {
+  NativeMediaRef source = 1;
+  int64 sent_at_unix_ms = 2;
+  string conversation_id = 3;
+}
+
+message PeekCachedMediaRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string account_id = 3;
+  // At most 128 entries; replies preserve this order, including misses.
+  repeated PeekCachedMediaItem items = 4;
+}
+
+message PeekCachedMediaResult {
+  NativeMediaRef media = 1;
+}
+
+message PeekCachedMediaResponse {
+  repeated PeekCachedMediaResult items = 1;
+}
+
+// Reads one already-resolved content-addressed image through Native Host. The
+// opaque id is bound to the open account handle when ResolveImageMedia
+// succeeds; no cache path is exposed to Engine or any public transport.
+message ReadImageMediaRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string account_id = 3;
+  string opaque_id = 4;
+  uint64 max_bytes = 5;
+}
+
+message ReadImageMediaResponse {
+  bytes data = 1;
+  string mime_type = 2;
+  string extension = 3;
+  bytes sha256 = 4;
+}
+
+message DeleteSecretRequest {
+  alpha.security.v1.SecretRef secret = 1;
+  string owner_ref = 2;
+}
+
+message DeleteSecretResponse {
+  bool deleted = 1;
+  // The active account is removed, but this key remains private to old-result recovery.
+  bool retained_for_recovery = 2;
+}
+
+// Closed account-removal lifecycle, restricted to the authenticated Engine.
+message PrepareAccountRemovalRequest {
+  string account_id = 1;
+  bool allow_unfinished = 2;
+  bool commit = 3;
+}
+message PrepareAccountRemovalResponse {
+  uint32 pending_operations = 1;
+  bool prepared = 2;
+  bool recovery_retained = 3;
+}
+
+message ResolveWechatCaptureTargetRequest {
+  string account_id = 1;
+  uint32 process_id = 2;
+}
+
+message WechatCaptureTarget {
+  string account_id = 1;
+  uint32 process_id = 2;
+  bytes binary_fingerprint = 3;
+  string version_label = 4;
+  // Opaque process-instance identity. Empty on targets without an OS-backed proof.
+  bytes process_instance = 5;
+}
+
+message ResolveWechatCaptureTargetResponse {
+  WechatCaptureTarget target = 1;
+}
+
+message ApplyMessageMutationRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string operation_id = 3;
+  alpha.mutation.v1.MessageMutationSpec spec = 4;
+  alpha.security.v1.OperationPermit permit = 5;
+}
+
+message ApplyMessageMutationResponse {
+  alpha.mutation.v1.MessageMutationReceipt receipt = 1;
+}
+
+message MaintainMessageResourceRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string operation_id = 3;
+  alpha.mutation.v1.ResourceMaintenanceSpec spec = 4;
+  alpha.security.v1.OperationPermit permit = 5;
+}
+message MaintainMessageResourceResponse {
+  alpha.mutation.v1.ResourceMaintenanceReceipt receipt = 1;
+}
+message DiscoverPendingMessageResourcesRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  uint32 limit = 3;
+}
+message DiscoverPendingMessageResourcesResponse {
+  alpha.mutation.v1.PendingMessageResourceDiscovery discovery = 1;
+}
+
+message ManageMomentsAntiDeleteRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string operation_id = 3;
+  alpha.mutation.v1.MomentsAntiDeleteSpec spec = 4;
+  alpha.security.v1.OperationPermit permit = 5;
+}
+
+message ManageMomentsAntiDeleteResponse {
+  alpha.mutation.v1.MomentsAntiDeleteResult result = 1;
+}
+
+message ManageMessageAntiRecallRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string operation_id = 3;
+  alpha.mutation.v1.MessageAntiRecallSpec spec = 4;
+  alpha.security.v1.OperationPermit permit = 5;
+  // Read-only status of 1-500 distinct conversations of the spec's account in
+  // one pass. Only with a STATUS spec whose conversation_id is empty, and
+  // without operation or permit; the answer is `statuses`, not `result`.
+  repeated string status_conversation_ids = 6;
+}
+message ManageMessageAntiRecallResponse {
+  alpha.mutation.v1.MessageAntiRecallResult result = 1;
+  // One entry per status_conversation_ids item, in request order.
+  repeated alpha.mutation.v1.MessageAntiRecallConversationStatus statuses = 2;
+}
+message ListMessageRecallRecordsRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string conversation_id = 3;
+  uint32 limit = 4;
+  uint64 offset = 5;
+}
+message ListMessageRecallRecordsResponse {
+  repeated alpha.mutation.v1.MessageRecallRecord records = 1;
+  bool has_more = 2;
+}
+
+// Private Engine -> Native material from the fixed, verified component broker.
+// No database key or user-selected loader name crosses this request. Each
+// configured delivery permits at most one edit; all exits clear the module.
+message ConfigureNativeMessageMutationRequest {
+  string account_id = 1;
+  uint64 account_handle = 2;
+  uint64 handle_generation = 3;
+  string library_path = 4;
+  bytes module_runtime_key = 5;
+  bytes runtime_digest = 6;
+  bytes device_digest = 7;
+  bytes permit_digest = 8;
+  bytes publisher_thumbprint_sha256 = 9;
+  uint64 library_size = 10;
+  bytes bootstrap_digest = 11;
+  int64 authorization_expires_ms = 12;
+  int64 lease_expires_ms = 13;
+  int64 module_expires_ms = 14;
+  int64 permit_expires_ms = 15;
+  int64 request_expires_ms = 16;
+  // Public Engine sends only this opaque ref. Key-bearing fields are private-to-private.
+  string private_runtime_ref = 17;
+}
+
+// Private Data Host redemption only; never an Engine/Desktop/API capability.
+message ResolvePrivateComponentSessionRequest {
+  string runtime_ref = 1;
+  string account_id = 2;
+  uint64 account_handle = 3;
+  uint64 handle_generation = 4;
+}
+message ResolvePrivateComponentSessionResponse {
+  ConfigureNativeMessageMutationRequest configuration = 1;
+}
+message ConfigureNativeMessageMutationResponse { bool configured = 1; }
+message ClearNativeMessageMutationRequest {}
+message ClearNativeMessageMutationResponse { bool cleared = 1; }
+
+// Private settings bridge. Engine derives the reference and database identity
+// from its account registry; this request is never exposed as a public method.
+message ReadAccountDataKeyRequest {
+  string account_id = 1;
+  string key_kind = 2;
+  uint64 account_generation = 3;
+  bytes database_identity = 4;
+  alpha.security.v1.SecretRef secret = 5;
+}
+
+message ReadAccountDataKeyResponse {
+  string account_id = 1;
+  string key_kind = 2;
+  uint64 account_generation = 3;
+  string encoding = 4;
+  string value = 5;
+}
+
+// Private data-runtime consumer only. Closed classes exclude device, Vault,
+// configuration and artifact secrets; never registered on Desktop/API/MCP.
+message ResolveUserDataSecretRequest {
+  alpha.security.v1.SecretRef secret = 1;
+  string owner_ref = 2;
+  string key_kind = 3; // database | image
+}
+message ResolveUserDataSecretResponse {
+  bytes material = 1; // exact 32-byte database key or versioned image envelope
+}
+
+message SecurityApplicationLockRequest {
+  // status | provision | unlock | lock | unlock_password | enable_password |
+  // add_password | change_password | remove_password | add_hello |
+  // remove_hello | disable | reset
+  string action = 1;
+  // HWND of the window that asked for provision/unlock; 0 = none. Windows
+  // Hello parents its prompt to it instead of opening behind the app.
+  uint64 owner_window_handle = 2;
+  // UTF-8 (NFC) password input. Never logged; zeroized after dispatch.
+  bytes password = 3;
+  bytes new_password = 4;
+}
+message SecurityApplicationLockResponse { alpha.security.v1.ApplicationLockStatus status = 1; }
+
+// Application-owned storage only; the private host constructs v1 AAD from
+// these bounded semantic fields. No caller-provided AAD or root-key output.
+message ProtectApplicationRecordRequest {
+  string purpose = 1; // delivery_ticket
+  string action = 2; // probe | seal | open
+  uint32 payload_version = 3;
+  string scope_kind = 4;
+  string scope_value = 5;
+  string conversation_id = 6;
+  string record_id = 7;
+  string ticket_ref = 8;
+  bytes value = 9;
+}
+message ProtectApplicationRecordResponse {
+  string purpose = 1;
+  uint32 payload_version = 2;
+  bytes value = 3;
+}
+
+// Structural message counts for account/group analysis (contract
+// data runtime contract). Counts only: no
+// message content is read into the response. Every bucket is sparse and
+// additive across calls. `direction` uses the NativeMessageRecord convention
+// (0 = unknown, 1 = inbound, 2 = outbound/self).
+message AggregateMessagesRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  // 1..=200 unique, non-empty conversation ids.
+  repeated string conversation_ids = 3;
+  // Optional inclusive lower / exclusive upper bound on the message time.
+  optional int64 from_unix_ms = 4;
+  optional int64 to_unix_ms = 5;
+  // Fixed offset (minutes east of UTC, -720..=840) for day/weekday/hour buckets.
+  int32 utc_offset_minutes = 6;
+  // Group analysis: also count messages per resolved sender username.
+  bool include_senders = 7;
+  // Annual/dual reports (message-aggregate-v1.md §4): conversation starts and
+  // reply gaps from the time-ordered (time, direction) sequence; no content.
+  bool include_interaction = 8;
+  // Annual/dual reports: whole-message phrase counts per direction, top N per
+  // direction per conversation (0 = none). Read from text rows only.
+  uint32 phrase_limit = 9;
+  // Only count phrases the account itself sent (annual report).
+  bool phrases_self_only = 10;
+  // Dual report: visible word counts of text messages per direction.
+  bool include_text_stats = 11;
+  // 我的足迹 (message-aggregate-v1 §10): group rows naming the account, or
+  // notify@all, in msgsource <atuserlist>; counts and the latest 200 items.
+  bool include_mentions = 12;
+  // Date calendar (chat-navigation-v1 §3): only non-system rows per local day
+  // (direction 0) with total/first/last over them, from one GROUP BY without
+  // the sender join. No other buckets or extensions may be requested. A data
+  // host or library without it returns the full aggregate, whose days are the
+  // same rows split by direction.
+  bool days_only = 13;
+  // 我的足迹 (message-aggregate-v1 §11, native capability bit 20): the
+  // non-system rows cut into sessions at gaps over 5 minutes; totals, reply
+  // delays and the latest 2000 sessions per conversation. No content.
+  bool include_segments = 14;
+  // §11: mention items also carry the row's server_id. Needs include_mentions.
+  bool mention_server_ids = 15;
+}
+
+message NativeAggregateMention {
+  int64 sent_at_unix_ms = 1;
+  // The row's local_id, the message id chat pages use.
+  int64 local_id = 2;
+  // Resolved sender username; empty when the source has none.
+  string sender_id = 3;
+  // notify@all without the account's own name.
+  bool is_all = 4;
+  // Present (0 when the row has none) only with mention_server_ids.
+  int64 server_id = 5;
+}
+
+message NativeAggregateMentions {
+  // Rows of other senders naming the account.
+  uint64 mentions = 1;
+  // Rows of other senders listing notify@all and not naming the account.
+  uint64 mentions_all = 2;
+  // Newest counted row; 0 when there is none.
+  int64 latest_unix_ms = 3;
+  // The latest 200 counted rows, newest first (time, then local_id).
+  repeated NativeAggregateMention items = 4;
+}
+
+message NativeAggregateReplyStats {
+  // Reply gaps 0 < gap <= 86400 s, counted for the side that replied.
+  uint32 direction = 1;
+  uint64 count = 2;
+  uint64 total_ms = 3;
+  uint64 min_ms = 4;
+  uint64 max_ms = 5;
+}
+
+message NativeAggregateInteraction {
+  // Conversation starts (first row, or gap > 3600 s) per opening direction.
+  uint64 starts_mine = 1;
+  uint64 starts_peer = 2;
+  uint64 starts_unknown = 3;
+  repeated NativeAggregateReplyStats replies = 4;
+}
+
+message NativeAggregatePhrase {
+  string text = 1;
+  uint32 direction = 2;
+  uint64 count = 3;
+}
+
+message NativeAggregateTextStats {
+  uint32 direction = 1;
+  uint64 text_messages = 2;
+  uint64 words = 3;
+}
+
+message NativeAggregateTypeBucket {
+  uint64 local_type = 1;
+  uint32 direction = 2;
+  uint64 count = 3;
+}
+
+message NativeAggregateDayBucket {
+  // Local calendar days since 1970-01-01 in the requested offset.
+  int64 local_day = 1;
+  uint32 direction = 2;
+  uint64 count = 3;
+}
+
+message NativeAggregateHourBucket {
+  // 0 = Monday .. 6 = Sunday, local time.
+  uint32 weekday = 1;
+  uint32 hour = 2;
+  uint32 direction = 3;
+  uint64 count = 4;
+}
+
+message NativeAggregateSenderBucket {
+  // Resolved sender username; empty when the source has no sender.
+  string sender_id = 1;
+  uint32 direction = 2;
+  uint64 count = 3;
+}
+
+// One 我的足迹 session (§11): neighbouring rows at most 5 minutes apart.
+message NativeAggregateSegment {
+  int64 start_unix_ms = 1;
+  int64 end_unix_ms = 2;
+  uint64 received = 3;
+  uint64 sent = 4;
+  uint64 unknown = 5;
+  // First received row; 0 when the friend wrote nothing.
+  int64 first_received_unix_ms = 6;
+  // First row I sent after the first received row; 0 when none.
+  int64 first_reply_unix_ms = 7;
+  // Direction of the session's first row: 2 = me, 1 = the friend, 0 = unknown.
+  uint32 opener = 8;
+  // The first row with a server_id, else the first row.
+  int64 anchor_local_id = 9;
+  int64 anchor_server_id = 10;
+}
+
+message NativeAggregateDelay {
+  uint64 count = 1;
+  uint64 total_ms = 2;
+  uint64 min_ms = 3;
+  uint64 max_ms = 4;
+}
+
+message NativeAggregateSegments {
+  // Every session in range.
+  uint64 total = 1;
+  // Sessions where both sides wrote.
+  uint64 replied = 2;
+  uint64 opened_unknown = 3;
+  uint64 opened_peer = 4;
+  uint64 opened_mine = 5;
+  // first_reply - first_received over every session with a reply.
+  NativeAggregateDelay my_reply = 6;
+  // first_received - start over every session I opened that got an answer.
+  NativeAggregateDelay peer_reply = 7;
+  // The latest 2000 sessions, newest first.
+  repeated NativeAggregateSegment items = 8;
+}
+
+message NativeConversationAggregate {
+  string conversation_id = 1;
+  uint64 total = 2;
+  // 0 when total == 0.
+  int64 first_unix_ms = 3;
+  int64 last_unix_ms = 4;
+  repeated NativeAggregateTypeBucket types = 5;
+  repeated NativeAggregateDayBucket days = 6;
+  repeated NativeAggregateHourBucket hours = 7;
+  // Present only when include_senders was requested.
+  repeated NativeAggregateSenderBucket senders = 8;
+  // Present only when include_interaction was requested.
+  optional NativeAggregateInteraction interaction = 9;
+  // Present only when phrase_limit > 0: count descending, then text ascending.
+  repeated NativeAggregatePhrase phrases = 10;
+  // Present only when include_text_stats was requested.
+  repeated NativeAggregateTextStats text_stats = 11;
+  // Present only when include_mentions was requested.
+  optional NativeAggregateMentions mentions = 12;
+  // Present only when include_segments was requested.
+  optional NativeAggregateSegments segments = 13;
+}
+
+// The account's own 朋友圈 activity in a time range (annual report; contract
+// message-aggregate-v1.md §5). Counts and usernames only, no post content.
+message MomentsYearStatsRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  optional int64 from_unix_ms = 3;
+  optional int64 to_unix_ms = 4;
+  // Day mode for the moments calendar (message-aggregate-v1 §12): posts of
+  // every author (or only `usernames`) per local day in [from, to); both
+  // bounds required, at most 62 days. The year fields stay empty.
+  optional MomentsDayCountsOptions day_counts = 5;
+}
+
+message MomentsDayCountsOptions {
+  // Minutes east of UTC, -720..=840.
+  int32 utc_offset_minutes = 1;
+  // Exact author usernames, at most 100; empty means every author.
+  repeated string usernames = 2;
+}
+
+message NativeMomentsDayCount {
+  // Local calendar days since 1970-01-01 in the requested offset.
+  int64 local_day = 1;
+  uint64 count = 2;
+}
+
+message NativeMomentsDayCounts {
+  // Days with at least one post, ascending.
+  repeated NativeMomentsDayCount days = 1;
+}
+
+message NativeMomentsTypeCount {
+  // Raw TimelineObject ContentObject.type.
+  int64 content_type = 1;
+  uint64 count = 2;
+}
+
+message NativeMomentsUserCount {
+  string username = 1;
+  uint64 count = 2;
+}
+
+message MomentsYearStatsResponse {
+  // False when the account has no readable moments database.
+  bool available = 1;
+  uint64 posts = 2;
+  repeated NativeMomentsTypeCount post_types = 3;
+  uint64 likes_received = 4;
+  // At most 10, count descending then username ascending.
+  repeated NativeMomentsUserCount top_likers = 5;
+  uint64 likes_given = 6;
+  repeated NativeMomentsUserCount top_liked_authors = 7;
+  // Set exactly when day mode was requested; an older host leaves it unset.
+  optional NativeMomentsDayCounts day_counts = 8;
+}
+
+// Read-only work is account/generation/query bound. Cancel never starts work;
+// old hosts reject the unknown call number.
+message CancelAggregateMessagesRequest { AggregateMessagesRequest query = 1; }
+message CancelAggregateMessagesResponse { bool canceled = 1; }
+message NativeAggregateReadFailure {
+  string conversation_id = 1;
+  string code = 2; // closed Native query/aggregate code, no free-form text
+}
+message AggregateMessagesResponse {
+  // Successes in request order. Each requested id occurs exactly once in
+  // conversations or failures; successful neighbours are never rescanned.
+  repeated NativeConversationAggregate conversations = 1;
+  uint32 shards_scanned = 2;
+  uint32 tables_scanned = 3;
+  repeated NativeAggregateReadFailure failures = 4;
+}
+
+// Export center (contract chat-export-v1). `stats` answers on the call; an
+// export job runs inside the data host between calls, is polled and canceled.
+message ChatExportRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  oneof action {
+    ChatExportStatsAction stats = 3;
+    ChatExportStartAction start = 4;
+    ChatExportJobAction poll = 5;
+    ChatExportJobAction cancel = 6;
+    // Required action discriminator: legacy owners reject this unknown action
+    // before starting work. A lease on the ordinary start is never sufficient.
+    ChatExportStartAction integration_start = 7;
+    // 朋友圈 and 其他资料 jobs (moment-export-v1, record-export-v1) share the
+    // job registry: poll/cancel address them by id like chat jobs.
+    MomentExportStartAction moment_start = 20;
+    RecordExportStartAction record_start = 21;
+  }
+}
+
+message ChatExportStatsAction {
+  // 1..=100 unique, non-empty conversation ids.
+  repeated string conversation_ids = 1;
+}
+
+message NativeChatExportCategoryCount {
+  // A chat-export-v1 category id ("text", "red-packet", ...).
+  string category = 1;
+  uint64 count = 2;
+}
+
+message NativeChatExportStats {
+  string conversation_id = 1;
+  // False when no message shard holds a table for the id.
+  bool found = 2;
+  // Every row, system rows included; the category counts sum to it.
+  uint64 total = 3;
+  repeated NativeChatExportCategoryCount counts = 4;
+  // Normalized Unix ms; 0 when no row has a usable time.
+  int64 first_unix_ms = 5;
+  int64 last_unix_ms = 6;
+}
+
+message ChatExportStatsResult {
+  // Exactly one entry per requested id, in request order.
+  repeated NativeChatExportStats conversations = 1;
+}
+
+message ChatExportTarget {
+  string conversation_id = 1;
+  string display_name = 2;
+  // 1 = direct, 2 = group, 3 = official account.
+  int32 kind = 3;
+  // The conversation's own folder, a direct child of the job directory the
+  // Engine created ("<index>-<safe name>"); the data host creates it.
+  string folder_name = 4;
+}
+
+message ChatExportStartAction {
+  // Engine-issued job identity (UUID).
+  string job_id = 1;
+  string account_id = 2;
+  // One of the ten chat export formats (chat-export-formats).
+  string format = 3;
+  // The new, empty job directory the Engine created; never overwritten.
+  string directory = 4;
+  repeated ChatExportTarget conversations = 5;
+  // Inclusive normalized Unix-ms bounds.
+  optional int64 start_unix_ms = 6;
+  optional int64 end_unix_ms = 7;
+  // Category ids to export; empty exports every category.
+  repeated string categories = 8;
+  // Attachment kinds to save: image, voice, video, emoji, file.
+  repeated string media_kinds = 9;
+  // Write transcripts already stored (WeChat's or the local model's) next to
+  // voice messages; never requests a new transcription.
+  bool voice_transcripts = 10;
+  alpha.security.v1.SecretRef image_key = 11;
+  // The account's own display name, for document senders.
+  string account_display_name = 12;
+  // Fixed offset of the reading formats' local times, minutes east of UTC (-720..=840).
+  int32 utc_offset_minutes = 13;
+  // "" or "job-folder": `directory` is the new, empty job folder and every
+  // conversation gets "<index>-<name>". "fixed": `directory` is the user's
+  // existing folder, written into directly; each conversation keeps one
+  // stable folder ("<name>", then "<name> (2)"... when another conversation
+  // owns it) recorded by its `.alpha-export.json`.
+  string output_layout = 14;
+  // Fixed layout only. "" or "keep-copies": an existing document gets a new
+  // "<name> (2).<ext>" copy; "overwrite": the document is replaced;
+  // "incremental": an unchanged conversation is skipped, a changed one is
+  // replaced, and attachments already saved (same source, size and SHA-256)
+  // are reused without reading the source again. Nothing outside the files
+  // the export writes is ever removed.
+  string conflict_policy = 15;
+  // Sender and conversation names: "" keeps the classic choice, "remark"
+  // (remark, nickname, id), "group-nickname" (group nickname first, then
+  // remark) or "nickname" (nickname, remark, id).
+  string display_name_preference = 16;
+  // XLSX columns in order (index, time, sender, sender_id, sender_nickname,
+  // sender_remark, group_nickname, type, content, attachment); empty is the
+  // classic seven.
+  repeated string xlsx_columns = 17;
+  // Saves the local avatars of the conversation and its senders under
+  // "avatars/" in each conversation folder; HTML shows them, JSON and Arkme
+  // record their relative paths. Never downloads.
+  bool avatars = 18;
+  // Private integration authority MAC binds this exact start action and grant.
+  // Empty is the ordinary trusted-desktop export path.
+  bytes integration_lease = 19;
+}
+
+message ChatExportJobAction {
+  string job_id = 1;
+}
+
+// 朋友圈导出 (contract moment-export-v1): one job item `moments` writes
+// 朋友圈.<ext> and the chosen media under media/ into the job directory.
+message MomentExportStartAction {
+  string job_id = 1;
+  string account_id = 2;
+  // html | json | markdown | txt
+  string format = 3;
+  // The new, empty job directory the Engine created; never overwritten.
+  string directory = 4;
+  // Authors to include (unique, at most 500); empty includes everyone.
+  repeated string usernames = 5;
+  // The moments page's keyword filter; empty matches every post.
+  string keyword = 6;
+  // Inclusive normalized Unix-ms bounds.
+  optional int64 start_unix_ms = 7;
+  optional int64 end_unix_ms = 8;
+  // Files to save: image, video, live_photo.
+  repeated string media_kinds = 9;
+  string account_display_name = 10;
+  int32 utc_offset_minutes = 11;
+}
+
+// One category of 其他资料 (general-records-v1 category id).
+message RecordExportCategory {
+  // payments | friend_requests | revokes | calls | moment_interactions | searches
+  string category = 1;
+  // True: exactly `record_ids` (the page's filtered list, 1..=20000 ids);
+  // false: every record of the category.
+  bool selected = 2;
+  repeated string record_ids = 3;
+}
+
+// 其他资料导出 (contract record-export-v1): one job item per category, each
+// written as <category label>.<ext> into the job directory.
+message RecordExportStartAction {
+  string job_id = 1;
+  string account_id = 2;
+  // csv | xlsx | json
+  string format = 3;
+  string directory = 4;
+  // 1..=6 unique categories.
+  repeated RecordExportCategory categories = 5;
+  string account_display_name = 6;
+  int32 utc_offset_minutes = 7;
+}
+
+message NativeChatExportMediaKindProgress {
+  // image | voice | video | emoji | file
+  string kind = 1;
+  // Known once the conversation's messages in range are counted.
+  optional uint64 expected = 2;
+  uint64 found = 3;
+  uint64 saved = 4;
+  uint64 failed = 5;
+}
+
+message NativeChatExportItemStatus {
+  string conversation_id = 1;
+  // pending | running | completed | failed | canceled
+  string state = 2;
+  // reading | media | writing while running.
+  string phase = 3;
+  uint64 messages_done = 4;
+  // Known once the conversation's rows in range are counted.
+  optional uint64 messages_total = 5;
+  uint64 media_saved = 6;
+  uint64 media_failed = 7;
+  string path = 8;
+  string media_manifest_path = 9;
+  string error_code = 10;
+  // Incremental fixed layout: the conversation had not changed since its
+  // recorded export, so the existing document was kept as it is.
+  bool unchanged = 11;
+  // Live attachment progress while running: attachments found in the
+  // messages (or posts) read so far, and those of them already settled
+  // (saved or failed), the batch in progress included. Absent from an
+  // older data owner.
+  optional uint64 media_found = 12;
+  optional uint64 media_settled = 13;
+  // Attachments are waiting for the one-time scan of the account's local files.
+  bool media_indexing = 14;
+  repeated NativeChatExportMediaKindProgress media_kinds = 15;
+}
+
+message NativeChatExportJobStatus {
+  string job_id = 1;
+  // queued | running | canceling | canceled | completed | completed_with_errors | failed
+  string state = 2;
+  repeated NativeChatExportItemStatus items = 3;
+  string error_code = 4;
+  // 1 once the data owner applies fields 14-18 of ChatExportStartAction; an
+  // older owner leaves 0 and the Engine refuses to run such a job with them.
+  uint32 options_version = 5;
+  // Set by the data owner for an unfiltered HTML export with all media kinds.
+  // Absent from older data owners and from non-chat jobs.
+  optional bool all_media_html_selected = 6;
+}
+
+message ChatExportResponse {
+  oneof result {
+    ChatExportStatsResult stats = 1;
+    NativeChatExportJobStatus job = 2;
+  }
+}
+
+message NativeCallRequest {
+  reserved 33 to 36, 38, 39;
+  reserved "get_native_voice_asr_status", "begin_native_voice_asr", "poll_native_voice_asr", "close_native_voice_asr", "configure_native_voice_asr_protection", "clear_native_voice_asr_protection";
+  uint64 request_id = 1;
+  alpha.common.v1.TraceContext trace = 2;
+  // Native envelope v2: no legacy/default-version fallback. request_id is a
+  // nonzero, strictly increasing transport identity, independent of business
+  // operation_id/permit nonces. A rejected frame never lowers the watermark.
+  uint32 contract_version = 3;
+  // Absolute UTC milliseconds. Normal admission requires now < deadline <=
+  // now + 60000. Cleanup and an already admitted commit receipt retain their
+  // explicit maintenance semantics; this never authorizes a new operation.
+  int64 deadline_unix_ms = 4;
+  oneof call {
+    NativeHelloRequest hello = 10;
+    DiscoverAccountsRequest discover_accounts = 11;
+    OpenAccountRequest open_account = 12;
+    CloseAccountRequest close_account = 13;
+    VerifyLeaseRequest verify_lease = 14;
+    SignDeviceProofRequest sign_device_proof = 15;
+    AuthorizeOperationRequest authorize_operation = 16;
+    IssueMaterialDeliveryTicketRequest issue_material_ticket = 17;
+    ListConversationsRequest list_conversations = 18;
+    ListMessagesRequest list_messages = 19;
+    SearchMessagesRequest search_messages = 20;
+    IssueSecretIngestTicketRequest issue_secret_ingest_ticket = 21;
+    ReadVoiceBlobRequest read_voice_blob = 22;
+    ListContactsRequest list_contacts = 23;
+    ListMomentsRequest list_moments = 24;
+    ListFavoritesRequest list_favorites = 25;
+    ListGeneralRequest list_general = 26;
+    IssueMaterialIngestTicketRequest issue_material_ingest_ticket = 27;
+    ApplyMessageMutationRequest apply_message_mutation = 28;
+    ManageMomentsAntiDeleteRequest manage_moments_anti_delete = 29;
+    DeleteImageKeyRequest delete_image_key = 30;
+    ResolveImageMediaRequest resolve_image_media = 31;
+    ResolveWechatCaptureTargetRequest resolve_wechat_capture_target = 32;
+    GetDeviceProofIdentityRequest get_device_proof_identity = 37;
+    DeleteSecretRequest delete_secret = 40;
+    ReadImageMediaRequest read_image_media = 41;
+    ManageMessageAntiRecallRequest manage_message_anti_recall = 42;
+    ListMessageRecallRecordsRequest list_message_recall_records = 43;
+    ConfigureNativeMessageMutationRequest configure_native_message_mutation = 44;
+    ClearNativeMessageMutationRequest clear_native_message_mutation = 45;
+    MaintainMessageResourceRequest maintain_message_resource = 46;
+    DiscoverPendingMessageResourcesRequest discover_pending_message_resources = 47;
+    PeekCachedMediaRequest peek_cached_media = 48;
+    ReadAccountDataKeyRequest read_account_data_key = 49;
+    ResolveUserDataSecretRequest resolve_user_data_secret = 50;
+    SecurityApplicationLockRequest security_application_lock = 51;
+    ProtectApplicationRecordRequest protect_application_record = 52;
+    ResolveRecordMediaRequest resolve_record_media = 53;
+    ResolvePrivateComponentSessionRequest resolve_private_component_session = 54;
+    DescribeMessageMutationResourceRequest describe_message_mutation_resource = 55;
+    AggregateMessagesRequest aggregate_messages = 56;
+    ListMomentAuthorsRequest list_moment_authors = 57;
+    GetContactProfileRequest get_contact_profile = 58;
+    ChatExportRequest chat_export = 59;
+    MomentsYearStatsRequest moments_year_stats = 64;
+    CdnMediaTransferRequest cdn_media_transfer = 65;
+    NativeDatabaseBackupRequest database_backup = 66;
+    CancelAggregateMessagesRequest cancel_aggregate_messages = 67;
+    PrepareAccountRemovalRequest prepare_account_removal = 68;
+  }
+}
+
+message NativeCallResponse {
+  reserved 33 to 36, 38, 39;
+  reserved "get_native_voice_asr_status", "begin_native_voice_asr", "poll_native_voice_asr", "close_native_voice_asr", "configure_native_voice_asr_protection", "clear_native_voice_asr_protection";
+  uint64 request_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+  // Always 2, including rejections. Peers negotiate Hello major 2 before any
+  // business request and reject absent/unknown response envelope versions.
+  uint32 contract_version = 3;
+  oneof result {
+    NativeHelloResponse hello = 10;
+    DiscoverAccountsResponse discover_accounts = 11;
+    OpenAccountResponse open_account = 12;
+    CloseAccountResponse close_account = 13;
+    VerifyLeaseResponse verify_lease = 14;
+    SignDeviceProofResponse sign_device_proof = 15;
+    AuthorizeOperationResponse authorize_operation = 16;
+    IssueMaterialDeliveryTicketResponse issue_material_ticket = 17;
+    ListConversationsResponse list_conversations = 18;
+    ListMessagesResponse list_messages = 19;
+    SearchMessagesResponse search_messages = 20;
+    IssueSecretIngestTicketResponse issue_secret_ingest_ticket = 21;
+    ReadVoiceBlobResponse read_voice_blob = 22;
+    ListContactsResponse list_contacts = 23;
+    ListMomentsResponse list_moments = 24;
+    ListFavoritesResponse list_favorites = 25;
+    ListGeneralResponse list_general = 26;
+    IssueMaterialIngestTicketResponse issue_material_ingest_ticket = 27;
+    ApplyMessageMutationResponse apply_message_mutation = 28;
+    ManageMomentsAntiDeleteResponse manage_moments_anti_delete = 29;
+    DeleteImageKeyResponse delete_image_key = 30;
+    ResolveImageMediaResponse resolve_image_media = 31;
+    ResolveWechatCaptureTargetResponse resolve_wechat_capture_target = 32;
+    GetDeviceProofIdentityResponse get_device_proof_identity = 37;
+    DeleteSecretResponse delete_secret = 40;
+    ReadImageMediaResponse read_image_media = 41;
+    ManageMessageAntiRecallResponse manage_message_anti_recall = 42;
+    ListMessageRecallRecordsResponse list_message_recall_records = 43;
+    ConfigureNativeMessageMutationResponse configure_native_message_mutation = 44;
+    ClearNativeMessageMutationResponse clear_native_message_mutation = 45;
+    MaintainMessageResourceResponse maintain_message_resource = 46;
+    DiscoverPendingMessageResourcesResponse discover_pending_message_resources = 47;
+    PeekCachedMediaResponse peek_cached_media = 48;
+    ReadAccountDataKeyResponse read_account_data_key = 49;
+    ResolveUserDataSecretResponse resolve_user_data_secret = 50;
+    SecurityApplicationLockResponse security_application_lock = 51;
+    ProtectApplicationRecordResponse protect_application_record = 52;
+    ResolveRecordMediaResponse resolve_record_media = 53;
+    ResolvePrivateComponentSessionResponse resolve_private_component_session = 54;
+    DescribeMessageMutationResourceResponse describe_message_mutation_resource = 55;
+    AggregateMessagesResponse aggregate_messages = 56;
+    ListMomentAuthorsResponse list_moment_authors = 57;
+    GetContactProfileResponse get_contact_profile = 58;
+    ChatExportResponse chat_export = 59;
+    MomentsYearStatsResponse moments_year_stats = 64;
+    CdnMediaTransferResponse cdn_media_transfer = 65;
+    alpha.common.v1.DatabaseBackupResponse database_backup = 66;
+    CancelAggregateMessagesResponse cancel_aggregate_messages = 67;
+    PrepareAccountRemovalResponse prepare_account_removal = 68;
+  }
+}
+
+message ListMessagesStream {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string conversation_id = 3;
+  bytes cursor = 4;
+  uint32 batch_size = 5;
+  bool ascending = 6;
+}
+
+message OpenNativeStreamRequest {
+  uint64 request_id = 1;
+  alpha.common.v1.TraceContext trace = 2;
+  oneof stream {
+    ListMessagesStream list_messages = 10;
+  }
+}
+
+message OpenNativeStreamResponse {
+  uint64 request_id = 1;
+  uint64 stream_handle = 2;
+  uint64 stream_generation = 3;
+  alpha.common.v1.AlphaError error = 4;
+}
+
+message ReadNativeStreamRequest {
+  uint64 request_id = 1;
+  uint64 stream_handle = 2;
+  uint64 stream_generation = 3;
+  uint32 max_items = 4;
+}
+
+message NativeMessageRecord {
+  string source_id = 1;
+  string conversation_id = 2;
+  int64 sent_at_unix_ms = 3;
+  uint32 direction = 4;
+  uint64 source_type = 5;
+  // Keep content at tag 6: this field was present in the original contract.
+  NativeMessageContent content = 6;
+  // Additive canonical id; do not reuse or renumber existing tags.
+  string id = 7;
+  // Existing WeChat-native voice recognition text extracted from
+  // packed_info_data. Raw packed bytes never cross this contract.
+  string voice_transcript = 8;
+  // Exact native identifiers required by the bounded voice locator. They are
+  // additive instead of being reconstructed from the display/source id.
+  int32 local_id = 9;
+  int64 server_id = 10;
+  // Source-resolved sender identity (for example sender_username). Empty means
+  // the backing schema did not expose a resolvable sender for this row.
+  string sender_id = 11;
+  // Exact source message id as decimal text. This preserves unsigned WeChat
+  // server ids that do not fit the legacy int64 server_id projection.
+  string platform_message_id = 12;
+  // Native-issued opaque exact-row locator; never a path, table name or SQL.
+  string mutation_locator = 13;
+  NativeMediaIdentity media_identity = 14;
+  // Native -> Engine only: decoded message body before media projection.
+  // Empty when content already preserves exactly the same source bytes.
+  string source_content = 15;
+}
+
+// Public identity fields survive private locator normalization. No path/key/URL.
+message NativeMediaIdentity {
+  repeated string md5s = 1;
+  optional uint64 size_bytes = 2;
+  string record_attach_id = 3;
+}
+
+message NativeMediaRef {
+  string media_kind = 1;
+  string source_locator = 2;
+  string mime_type = 3;
+}
+
+message NativeRawContent {
+  string encoding = 1;
+  bytes payload = 2;
+}
+
+message NativeMessageContent {
+  oneof content {
+    string text = 1;
+    string structured_xml = 2;
+    NativeMediaRef media = 3;
+    NativeRawContent unsupported_raw = 4;
+  }
+}
+
+message NativeMessageBatch {
+  repeated NativeMessageRecord items = 1;
+  bytes next_cursor = 2;
+  bool done = 3;
+}
+
+message ReadNativeStreamResponse {
+  uint64 request_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+  oneof chunk {
+    NativeMessageBatch messages = 10;
+  }
+}
+
+message CloseNativeStreamRequest {
+  uint64 request_id = 1;
+  uint64 stream_handle = 2;
+  uint64 stream_generation = 3;
+}
+
+message CloseNativeStreamResponse {
+  uint64 request_id = 1;
+  alpha.common.v1.AlphaError error = 2;
+}
+
+// One account-bound private audio/video/file resolution. Source rows originate
+// from the Engine capability cache, never from a renderer-supplied path.
+message ResolveRecordMediaRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string account_id = 3;
+  NativeMessageRecord record = 4;
+  // "binary" is audio/video; "file" is an attachment. No arbitrary action.
+  string media_class = 5;
+  // Empty starts one bounded page. Nonempty resumes the private budget, bound
+  // to this account/handle/generation. Invalid/expired tokens never restart it.
+  bytes budget_token = 6;
+  optional uint64 maximum_bytes = 7;
+  // Explicit bounded export only. Ordinary display resolution never returns bytes.
+  bool export_payload = 8;
+  // A "file" copy that outlasts a short wait continues on a Native worker and
+  // answers NATIVE_IMAGE_MEDIA_PENDING; the caller retries for the result.
+  // Unset waits for the copy, as callers that answer once require.
+  optional bool allow_pending = 9;
+}
+message ResolveRecordMediaResponse {
+  NativeMediaRef media = 1;
+  bytes budget_token = 2;
+  bool exhausted = 3;
+  // Absent with an old provider: callers must report unavailable, never success.
+  ReadImageMediaResponse payload = 4;
+  string original_filename = 5;
+  // Sanitized stable failure code; never a local path or source XML.
+  string error_code = 6;
+}
+
+// Read-only private discovery. The caller supplies an opaque Native locator;
+// the data owner resolves and pins the exact row and filesystem identities.
+// This metadata is local-only and is not a write permit or a database key.
+message DescribeMessageMutationResourceRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  alpha.mutation.v1.MessageMutationSpec spec = 3;
+}
+message DescribeMessageMutationResourceResponse {
+  string resource_json = 1;
+}
+
+enum CdnMediaKind {
+  CDN_MEDIA_KIND_UNSPECIFIED = 0;
+  CDN_MEDIA_KIND_ORIGINAL_IMAGE = 1; // filetype 1
+  CDN_MEDIA_KIND_VIDEO = 2;          // filetype 4
+  CDN_MEDIA_KIND_FILE = 3;           // filetype 5
+  CDN_MEDIA_KIND_LIVE_CLIP = 4;      // filetype 25，无 hdfileid 时 24
+}
+
+// One message's media identified by its exact row (the message's mutation_locator).
+message CdnMediaTarget {
+  string conversation_id = 1;
+  string mutation_locator = 2;
+  CdnMediaKind kind = 3;
+}
+
+message CdnMediaPlan {
+  string plan_id = 1;            // opaque, bound to account handle/generation
+  CdnMediaTarget target = 2;
+  string fileid = 3;             // hex CDN id, passed unchanged to wxproto
+  uint32 filetype = 4;
+  uint64 expected_size = 5;      // plaintext bytes from XML, 0 = unknown
+}
+
+message CdnMediaPlanRequest { CdnMediaTarget target = 1; }
+message CdnMediaPlanResponse {
+  CdnMediaPlan plan = 1;         // absent when already_local
+  bool already_local = 2;
+}
+
+message CdnMediaScanRequest {
+  string conversation_id = 1;
+  optional int64 after_unix_ms = 2;   // exclusive
+  optional int64 before_unix_ms = 3;  // exclusive
+  repeated CdnMediaKind kinds = 4;
+  bytes cursor = 5;
+  uint32 limit = 6;                   // 1..200
+}
+message CdnMediaScanResponse {
+  repeated CdnMediaPlan plans = 1;    // only media missing locally
+  bytes next_cursor = 2;              // empty at the end
+  uint64 already_local = 3;           // matched but present in this page
+  uint64 unavailable = 4;             // matched but XML has no CDN id
+  repeated CdnMediaScanIssueCount issue_counts = 5; // complete unavailable counts by public cause/kind
+}
+message CdnMediaScanIssueCount { CdnMediaKind kind = 1; string error_code = 2; uint64 count = 3; }
+
+message CdnMediaAppendRequest {
+  string plan_id = 1;
+  uint64 offset = 2;                  // ciphertext offset, must equal bytes staged so far
+  uint64 total_size = 3;              // ciphertext total from the first range, constant
+  bytes ciphertext = 4;               // ≤ 1 MiB
+  uint32 filetype = 5; // actual CDN type, including 9 video rendition / 12 WXGF; 0 is legacy planned type; stable for the entire object
+}
+message CdnMediaAppendResponse { uint64 staged = 1; uint32 filetype = 2; }
+
+message CdnMediaCommitRequest { string plan_id = 1; string server_raw_md5 = 2; }
+message CdnMediaCommitResponse {
+  NativeMediaRef media = 1;           // the published cache object
+  uint64 size_bytes = 2;
+  bool md5_verified = 3;
+}
+
+message CdnMediaAbortRequest { string plan_id = 1; }
+
+message CdnMediaTransferRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  oneof step {
+    CdnMediaPlanRequest plan = 10;
+    CdnMediaScanRequest scan = 11;
+    CdnMediaAppendRequest append = 12;
+    CdnMediaCommitRequest commit = 13;
+    CdnMediaAbortRequest abort = 14;
+  }
+}
+message NativeDatabaseBackupRequest {
+  uint64 account_handle = 1;
+  uint64 handle_generation = 2;
+  string account_id = 3;
+  string subject_id = 4;
+  // capabilities | create | inspect | restore | poll | list | cancel
+  string action = 5;
+  string archive_path = 6;
+  alpha.common.v1.DatabaseBackupOptions options = 7;
+  string job_id = 8;
+  string inspection_id = 9;
+}
+
+message CdnMediaTransferResponse {
+  oneof step {
+    CdnMediaPlanResponse plan = 10;
+    CdnMediaScanResponse scan = 11;
+    CdnMediaAppendResponse append = 12;
+    CdnMediaCommitResponse commit = 13;
+    bool aborted = 14;
+  }
+}

@@ -1,0 +1,58 @@
+/* Settings page: the masthead, labeled section navigation on the left and one centered column
+   of groups on the right. The building blocks live in ui/settings-ui.css. Tokens only. */
+.settings-page { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; background: var(--card); color: var(--foreground); font-size: 13px; line-height: 1.6; }
+.settings-layout { display: grid; min-height: 0; flex: 1 1 auto; grid-template-columns: 224px minmax(0, 1fr); }
+
+.settings-nav { position: relative; display: flex; min-height: 0; flex-direction: column; gap: 2px; padding: 20px 12px; overflow-y: auto; border-right: 1px solid var(--border); background: transparent; }
+.settings-nav-group { margin: 20px 12px 6px; color: var(--muted-foreground); font: var(--text-kicker); letter-spacing: .08em; }
+.settings-nav-group:first-of-type { margin-top: 4px; }
+.settings-nav button { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted-foreground); font: 500 14px/1.3 var(--font-sans); text-align: left; cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
+.settings-nav button > svg { flex: 0 0 auto; }
+.settings-nav button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-nav button:hover { background: var(--muted); color: var(--foreground); }
+.settings-nav button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.settings-nav button[aria-current='page'], .settings-nav button[aria-current='page']:hover { background: transparent; color: var(--primary-ink); font-weight: 650; }
+/* One highlight slides to the current section. */
+.settings-nav-indicator { position: absolute; z-index: 0; top: 0; right: 12px; left: 12px; height: var(--indicator-h, 40px); border-radius: var(--radius-sm); background: var(--primary-soft); opacity: 0; transform: translateY(var(--indicator-y, 0)); pointer-events: none; }
+.settings-nav[data-indicator='on'] .settings-nav-indicator { opacity: 1; }
+.settings-nav[data-indicator-ready] .settings-nav-indicator { transition: transform var(--motion-slide) var(--ease-out), height var(--motion-slide) var(--ease-out), opacity var(--motion-fast) var(--ease-out); }
+
+/* The section scrolls under a stable gutter, so switching between a short and a long
+   section never shifts the column sideways. */
+.settings-scroll { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; animation: settings-section-in var(--motion-page) var(--ease-out); }
+@keyframes settings-section-in { from { opacity: 0; transform: translateY(6px); } }
+.settings-column { display: flex; width: 100%; max-width: 960px; min-width: 0; flex-direction: column; gap: 28px; margin: 0 auto; padding: 28px 40px 56px; }
+.settings-head { display: flex; min-width: 0; flex-direction: column; gap: 6px; margin-bottom: -4px; }
+.settings-head h2 { margin: 0; color: var(--foreground); font: 650 20px/1.4 var(--font-sans); letter-spacing: .01em; }
+.settings-head p { margin: 0; color: var(--muted-foreground); font: 400 13px/1.6 var(--font-sans); }
+
+/* Plain classes that the setup wizard and the saved-key screen still use. */
+.settings-note { margin: 0; color: var(--muted-foreground); font-size: var(--font-caption); line-height: 1.7; overflow-wrap: anywhere; }
+.settings-error { color: var(--destructive); font-size: var(--font-caption); overflow-wrap: anywhere; }
+.settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.settings-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--foreground); font-size: var(--font-caption); white-space: nowrap; cursor: pointer; }
+.settings-actions button:hover:not(:disabled) { border-color: var(--primary-border); color: var(--primary-ink); }
+.settings-actions button:disabled { cursor: not-allowed; opacity: .5; }
+.settings-field { display: flex; min-width: 0; flex-direction: column; gap: 4px; font-size: var(--font-caption); }
+.settings-field > span { color: var(--muted-foreground); font-weight: 500; }
+.settings-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 14px; border: 1px solid var(--primary); border-radius: var(--radius-sm); background: var(--primary); color: var(--primary-foreground); font-weight: 600; cursor: pointer; }
+.settings-primary:hover:not(:disabled) { border-color: var(--primary-hover); background: var(--primary-hover); }
+
+.saved-key-maintenance { width: min(800px, 100%); margin: 0 auto; padding: 32px; display: grid; gap: 24px; box-sizing: border-box; }
+.saved-key-maintenance > header { display: grid; gap: 12px; justify-items: start; }
+.saved-key-maintenance > header p { color: var(--muted-foreground); }
+.saved-key-maintenance .application-lock-screen { min-height: auto; padding: 16px 0; }
+
+@media (max-width: 860px) {
+  .settings-column { padding: 28px 40px 56px; max-width: 960px; gap: 28px; }
+}
+@media (max-width: 720px) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .settings-nav { flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 8px; border-right: 0; border-bottom: 1px solid var(--border); background: transparent; }
+  .settings-nav-group, .settings-nav-indicator { display: none; }
+  .settings-nav button { min-height: 32px; padding: 0 10px; font-size: var(--font-caption); }
+  .settings-nav button[aria-current='page'] { background: var(--primary-soft); }
+  .settings-column { gap: 28px; padding: 28px 40px 56px; max-width: 960px; }
+}
+@media (max-width: 560px) { .saved-key-maintenance { padding: 20px 12px; } }
+@media (prefers-reduced-motion: reduce) { .settings-scroll { animation: none; } }

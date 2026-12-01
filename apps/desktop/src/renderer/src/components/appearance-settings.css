@@ -1,0 +1,5 @@
+/* The setup wizard's compact theme switch. Settings › 外观 has its own cards (theme-settings.css). */
+.appearance-quick-switch { display: flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; }
+.appearance-quick-switch button { display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+.appearance-quick-switch button[aria-pressed='true'] { background: var(--primary-soft); color: var(--primary-ink); }
+.appearance-quick-switch button:hover { background: var(--muted); }

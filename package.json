@@ -1,0 +1,20 @@
+{
+  "name": "weflow-lite",
+  "private": true,
+  "packageManager": "pnpm@11.5.2",
+  "scripts": {
+    "dev": "node tools/lite-desktop.mjs dev",
+    "test": "npm --prefix apps/desktop test",
+    "cache:status": "node tools/dev-cache-maintenance.mjs --report",
+    "cache:clean": "node tools/dev-cache-maintenance.mjs --apply --retained",
+    "cache:run": "node tools/dev-cache-run.mjs",
+    "contracts:ts": "python -B tools/generate_ts_contracts.py",
+    "desktop:dev": "node tools/lite-desktop.mjs dev",
+    "desktop:typecheck": "npm run contracts:ts && npm --prefix apps/desktop run typecheck",
+    "desktop:build": "npm run contracts:ts && npm --prefix apps/desktop run build",
+    "package": "node tools/lite-desktop.mjs package"
+  },
+  "devDependencies": {
+    "ts-proto": "2.12.1"
+  }
+}

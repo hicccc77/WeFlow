@@ -1,0 +1,52 @@
+/* Title bars of the main window, the image viewer and the record windows: the drag area,
+   WeFlow-Lite's own window buttons and room for the macOS traffic lights. Tokens only. */
+.window-titlebar {
+  --titlebar-ink: var(--muted-foreground);
+  --titlebar-strong: var(--foreground);
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  height: var(--titlebar-height);
+  padding-left: var(--titlebar-inset, 12px);
+  color: var(--titlebar-ink);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+  transition: color var(--motion-fast) var(--ease-out);
+}
+/* An inactive window's bar fades back, as the system's does. */
+.window-titlebar[data-focused='false'] {
+  --titlebar-ink: color-mix(in srgb, var(--muted-foreground) 58%, transparent);
+  --titlebar-strong: color-mix(in srgb, var(--foreground) 52%, transparent);
+}
+/* The traffic lights sit at 14px and span about 54px; full screen hides them. */
+.window-titlebar[data-platform='darwin']:not([data-full-screen='true']) { padding-left: 80px; }
+.window-titlebar[data-platform='darwin'] { padding-right: 12px; }
+/* Anything interactive in the bar stays clickable; the rest of it drags the window. */
+.window-titlebar :is(button, a, input, select, textarea, [role='button'], [role='group'], [role='toolbar'], [tabindex]) { -webkit-app-region: no-drag; app-region: no-drag; }
+.window-titlebar-leading { display: flex; min-width: 0; flex: 0 1 auto; align-items: center; gap: 8px; }
+.window-titlebar-content { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; justify-content: flex-end; gap: 8px; }
+
+/* Full-height hit areas flush with the window edge (a maximized window closes from the corner);
+   the hover shows as a rounded pill inside, red for close. */
+.window-controls { display: flex; flex: 0 0 auto; align-self: stretch; color: var(--titlebar-ink, var(--muted-foreground)); }
+.window-control { position: relative; display: grid; width: 46px; height: 100%; min-height: 32px; place-items: center; padding: 0; border: 0; background: transparent; color: inherit; cursor: default; }
+.window-control::before { content: ''; position: absolute; inset: 5px 4px; border-radius: var(--radius-sm); background: transparent; transition: background-color var(--motion-fast) var(--ease-out); }
+.window-control svg { position: relative; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1; }
+.window-control:hover { color: var(--titlebar-strong, var(--foreground)); }
+.window-control:hover::before { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.window-control:active::before { background: color-mix(in srgb, var(--foreground) 14%, transparent); }
+.window-control[data-tone='close']:hover { color: var(--window-close-foreground); }
+.window-control[data-tone='close']:hover::before { background: var(--window-close); }
+.window-control[data-tone='close']:active::before { background: color-mix(in srgb, var(--window-close) 84%, black); }
+
+/* The copy inside the top modal dialog, fixed exactly over the title bar's own buttons. */
+.window-controls-float { position: fixed; z-index: 2147483647; top: 0; right: 0; display: flex; height: var(--titlebar-height); margin: 0; padding: 0; -webkit-app-region: no-drag; app-region: no-drag; }
+
+@media (prefers-reduced-motion: reduce) {
+  .window-titlebar, .window-control::before { transition: none; }
+}

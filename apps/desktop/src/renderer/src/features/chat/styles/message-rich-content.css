@@ -1,0 +1,158 @@
+/* Rich message primitives use the same semantic palette as ordinary bubbles. */
+.message-text-emoji { display: inline-block; width: 1.55em; height: 1.55em; margin: 0 1px; vertical-align: -.3em; object-fit: contain; }
+
+.message-card { width: var(--message-card-width); max-width: 100%; }
+.message-card > strong { font-size: var(--font-body); font-weight: 600; line-height: 1.5; }
+.message-card p { margin: 0; white-space: pre-wrap; line-height: 1.6; }
+.message-card small, .message-card footer { color: var(--muted-foreground); font-size: var(--font-caption); }
+.message-card footer { padding-top: 7px; border-top: 1px solid var(--border); }
+.message-link-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.message-shared-card.music > .message-card-label { color: var(--primary-ink); }
+.message-music-main { display: flex; align-items: center; gap: 12px; }
+.message-music-symbol { display: grid; flex: 0 0 56px; height: 56px; place-items: center; border-radius: var(--radius-sm); background: var(--primary-soft); color: var(--primary-ink); }
+.message-music-main > div { min-width: 0; }
+.message-music-main p, .message-card-missing { color: var(--muted-foreground); font-size: var(--font-caption); }
+.message-shared-card.miniapp > .message-card-label, .message-shared-card.finder > .message-card-label { color: var(--info); }
+.message-file-main { display: flex; align-items: center; gap: 12px; }
+.message-file-main > div { display: grid; min-width: 0; gap: 3px; }
+.message-file-icon { display: grid; flex: 0 0 48px; height: 54px; place-items: center; border-radius: var(--radius-sm); background: var(--primary-soft); color: var(--primary-ink); }
+.attachment-save { display: grid; justify-items: start; gap: 5px; }
+.attachment-save button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 4px 9px; border: 1px solid var(--primary-border); border-radius: var(--radius-sm); background: var(--card); color: var(--primary-ink); cursor: pointer; }
+.attachment-save button:disabled { cursor: not-allowed; opacity: .5; }
+.attachment-save p { margin: 0; font-size: var(--font-caption); }
+.attachment-save p[role='alert'] { color: var(--destructive); }
+.attachment-save-note, .attachment-save > small { color: var(--muted-foreground); font-size: 11px; }
+.message-payment-card { min-width: min(220px, 100%); }
+.message-payment-card .message-card-label { color: var(--warning); }
+.message-payment-amount { font-size: 22px !important; font-variant-numeric: tabular-nums; }
+.message-payment-card footer { color: var(--warning); }
+.message-location-card > code { color: var(--muted-foreground); font-size: 11px; }
+.message-contact-card .message-card-label { color: var(--primary-ink); }
+.message-call-card { display: flex; align-items: center; gap: 10px; min-width: 160px; }
+.message-call-card > svg { flex: 0 0 auto; color: var(--primary-ink); }
+.message-call-card p { margin: 2px 0 0; }
+.message-call-card small { color: var(--muted-foreground); font-size: var(--font-caption); }
+.message-record-card > summary { display: flex; flex-direction: column; gap: 5px; cursor: pointer; }
+.message-record-card > summary::marker { color: var(--primary-ink); }
+.message-record-card > summary > small { color: var(--primary-ink); }
+.message-record-card > summary .record-open, .message-record-card[open] > summary .record-closed, .message-record-card[open] > summary .message-record-preview { display: none; }
+.message-record-card[open] > summary .record-open { display: inline; }
+.message-record-preview { overflow: hidden; color: var(--muted-foreground); font-size: var(--font-caption); white-space: nowrap; text-overflow: ellipsis; }
+.message-record-items { display: grid; gap: 12px; max-height: 420px; overflow-y: auto; margin: 12px 0; padding: 0; list-style: none; }
+.message-record-items > li { padding-top: 8px; border-top: 1px solid var(--border); }
+.message-record-items > li > header { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; font-size: var(--font-caption); }
+.message-record-items p { font-size: var(--font-caption); }
+.message-record-controls, .message-embedded-expand { display: grid; justify-items: start; gap: 6px; margin: 8px 0; }
+.message-record-controls button, .message-embedded-expand button { padding: 5px 9px; border: 1px solid var(--primary-border); border-radius: var(--radius-sm); background: var(--card); color: var(--primary-ink); cursor: pointer; }
+.message-record-controls button:disabled, .message-embedded-expand button:disabled { cursor: not-allowed; opacity: .5; }
+.message-record-controls p[role='alert'], .message-embedded-expand p[role='alert'] { color: var(--destructive); }
+.message-embedded-content { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.message-embedded-content .message-card { width: 100%; }
+.message-embedded-content .message-video, .message-embedded-content .message-media-placeholder { min-width: 0; max-width: 100%; }
+.message-embedded-content video, .message-embedded-content audio { max-width: 100%; }
+.message-embedded-note, .message-embedded-expand small { color: var(--muted-foreground); font-size: var(--font-caption); }
+.message-card-cover { max-width: 100%; border-radius: var(--radius-sm); overflow: hidden; }
+.message-card-cover .message-image-preview img { max-height: 180px; object-fit: contain; }
+
+/* Photos, animated stickers and video own the media bubble, not a second block below [图片]. */
+.message-bubble.is-media, .message-row.out .message-bubble.is-media { padding: 0; border-color: transparent; background: transparent; box-shadow: none; }
+.message-bubble .message-media, .message-bubble .message-playback { margin-top: 0; }
+.message-image-preview { display: block; max-width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: zoom-in; }
+.message-media .message-image-preview img { max-width: min(100%, 360px); max-height: 360px; }
+/* WeChat-sized stickers: one rendition, natural size up to 120px, never a zoom target. */
+.message-bubble.is-sticker { max-width: min(100%, 122px); }
+.message-bubble.is-sticker > .message-media.message-sticker { max-width: min(100%, 120px); }
+.message-media.message-sticker .message-sticker-image { display: block; width: auto; height: auto; max-width: min(100%, 120px); max-height: 120px; object-fit: contain; border: 0; background: transparent; }
+.message-cached-image { max-width: 100%; }
+/* 实况照片: WeChat's corner mark over the photo; the clip plays in the viewer. */
+.message-media[data-live] { position: relative; }
+.message-live-badge { position: absolute; top: 6px; left: 6px; z-index: 1; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 4px; border-radius: 4px; background: var(--media-overlay); color: var(--media-foreground); font-size: 11px; font-weight: 600; line-height: 18px; pointer-events: none; }
+.message-media-placeholder { display: flex; min-width: 160px; min-height: 112px; max-width: 280px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--muted); color: var(--muted-foreground); font-size: var(--font-caption); text-align: center; white-space: normal; }
+.message-media.message-sticker .message-media-placeholder { width: 120px; min-width: 0; min-height: 72px; max-width: 120px; gap: 4px; padding: 8px; font-size: 11px; }
+.message-media-placeholder > button { padding: 4px 8px; border: 1px solid var(--primary-border); border-radius: var(--radius-sm); background: var(--card); color: var(--primary-ink); cursor: pointer; }
+.message-image-actions > button { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border: 0; background: transparent; color: var(--muted-foreground); font-size: 11px; cursor: pointer; }
+.message-image-actions > button:hover:not(:disabled) { color: var(--primary-ink); }
+.message-image-actions > button:disabled { cursor: not-allowed; opacity: .5; }
+/* 从微信下载 (media.cdn.download) under a missing original, video or file. */
+.cdn-fetch-action { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
+.cdn-fetch-action > button { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--primary-border); border-radius: var(--radius-sm); background: var(--card); color: var(--primary-ink); font-size: 11px; cursor: pointer; }
+.cdn-fetch-action > button:disabled { cursor: default; opacity: .7; }
+.cdn-fetch-action > p { margin: 0; }
+.message-poster .message-image-preview { cursor: pointer; }
+.message-video { min-width: 220px; max-width: 480px; }
+.message-video-stage { position: relative; width: 260px; min-height: 146px; max-width: 100%; overflow: hidden; border-radius: var(--radius-sm); background: var(--media-surface); }
+.message-video-cover { width: 100%; min-height: 146px; }
+.message-video-cover .message-media { margin: 0; width: 100%; }
+.message-video-cover .message-cached-image { width: 100%; }
+.message-video-cover .message-poster-image { display: block; width: 100%; max-height: 340px; object-fit: contain; }
+.message-video-cover .message-media-placeholder { width: 100%; min-width: 0; min-height: 146px; padding-bottom: 36px; }
+.message-video-placeholder { display: flex; min-height: 146px; flex-direction: column; justify-content: center; align-items: center; gap: 8px; color: var(--media-muted-foreground); font-size: 12px; }
+.message-video-stage.is-playing .message-video-cover { visibility: hidden; }
+.message-playback .message-video-stage > video { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; background: var(--media-backdrop); }
+.message-video-action { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 90%; padding: 6px; border: 0; background: transparent; color: var(--media-foreground); cursor: pointer; }
+.message-video-action-icon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 50%; background: var(--media-overlay); box-shadow: 0 0 0 1px var(--media-control-border); }
+.message-video-action-label { padding: 2px 6px; border-radius: 4px; background: var(--media-overlay); font-size: 11px; white-space: nowrap; }
+.message-video-action:disabled { cursor: default; }
+.message-video-action:focus-visible { outline: 2px solid var(--media-foreground); border-radius: var(--radius-sm); }
+.message-video-duration { position: absolute; right: 8px; bottom: 7px; padding: 1px 5px; border-radius: 3px; background: var(--media-overlay); color: var(--media-foreground); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; pointer-events: none; }
+.message-video-unavailable { position: absolute; left: 8px; bottom: 7px; padding: 2px 5px; border-radius: 3px; background: var(--media-overlay); color: var(--media-foreground); font-size: 11px; }
+/* WeFlowX voice-message / voice-stack geometry, with Alpha's scoped media capabilities. */
+.message-row .message-bubble:has(> .message-voice-stack, > .message-playback.message-voice) { padding: 0; border: 0; background: transparent; box-shadow: none; white-space: normal; color: var(--text-primary, var(--foreground)); }
+.message-voice-stack { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
+.message-voice-control { display: flex; width: fit-content; box-sizing: border-box; max-width: 100%; min-width: 140px; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: color-mix(in srgb, var(--foreground) 4%, transparent); color: var(--text-primary, var(--foreground)); cursor: pointer; }
+.message-voice-toggle { display: grid; flex: 0 0 32px; width: 32px; height: 32px; min-height: 0; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); cursor: pointer; }
+.message-voice-toggle > svg { display: block; }
+.message-voice-control[data-playing] .message-voice-toggle { box-shadow: 0 0 0 6px color-mix(in srgb, var(--foreground) 6%, transparent); }
+.message-voice-toggle:hover:not(:disabled) { filter: brightness(.94); }
+.message-voice-toggle:disabled { cursor: default; opacity: .5; }
+.message-voice-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.message-voice-track { position: relative; flex: 0 0 auto; height: 18px; }
+.message-voice-track.has-waveform { flex: 1 1 120px; width: 120px; min-width: 48px; height: 24px; }
+.message-voice-wave-placeholder { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
+.message-voice-wave-placeholder > span { width: 3px; height: 8px; border-radius: 2px; background: var(--text-tertiary, var(--muted-foreground)); opacity: .6; }
+.message-voice-control[data-playing] .message-voice-wave-placeholder > span { animation: message-voice-pulse .9s ease-in-out infinite; }
+.message-voice-wave-placeholder > span:nth-child(2) { animation-delay: .1s; }
+.message-voice-wave-placeholder > span:nth-child(3) { animation-delay: .2s; }
+.message-voice-wave-placeholder > span:nth-child(4) { animation-delay: .3s; }
+.message-voice-wave-placeholder > span:nth-child(5) { animation-delay: .4s; }
+.message-voice-waveform { display: flex; align-items: center; gap: 2px; height: 24px; width: 120px; max-width: 100%; }
+.message-voice-waveform > i { flex: 1; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--foreground) 10%, transparent); transition: transform .2s ease, background .2s ease; }
+.message-voice-waveform > i.is-played { background: var(--primary); }
+.message-voice-track > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.message-voice-track:focus-within { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 4px; }
+.message-voice-info { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--text-secondary, var(--muted-foreground)); }
+.message-voice-label { font-weight: 600; color: var(--text-primary, var(--foreground)); }
+.message-voice-duration { color: var(--text-tertiary, var(--muted-foreground)); font-size: inherit; font-weight: 400; white-space: nowrap; }
+.message-voice-loading, .message-voice-error { font-size: 12px; color: var(--text-tertiary, var(--muted-foreground)); }
+.message-voice-error { color: var(--destructive); }
+.message-voice-transcribe { display: flex; width: 28px; height: 28px; min-height: 0; padding: 0; margin-left: 8px; flex: 0 0 28px; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--primary-light, var(--primary-soft)); color: var(--primary-ink); cursor: pointer; transition: background .2s, color .2s, transform .2s; }
+.message-voice-transcribe:hover:not(:disabled) { background: var(--primary); color: var(--primary-foreground); transform: scale(1.05); }
+.message-voice-transcribe:disabled { cursor: default; opacity: .45; }
+.message-voice > audio[hidden] { display: none; }
+@keyframes message-voice-pulse { 0%, 100% { height: 6px; opacity: .5; } 50% { height: 16px; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .message-voice-waveform > i, .message-voice-transcribe { transition: none; } .message-voice-control[data-playing] .message-voice-wave-placeholder > span { animation: none; } }
+.message-playback .detail-workflow-note { max-width: 320px; margin: 0; font-size: 11px; text-align: left; }
+.message-select-control { margin-bottom: 4px; padding: 2px 8px; border: 1px solid var(--primary-border); border-radius: var(--radius-sm); background: var(--card); color: var(--primary-ink); font-size: 11px; cursor: pointer; }
+.message-select-control[aria-pressed='true'] { background: var(--primary-soft); }
+/* 小程序 card, laid out like WCD/WeChat: header, 2-line title, cover, footer mark. */
+.message-miniapp-card { display: flex; width: var(--message-card-width); flex-direction: column; gap: 8px; }
+.message-miniapp-header { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: var(--font-caption); }
+.message-miniapp-header > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.message-miniapp-icon { display: grid; flex: 0 0 20px; width: 20px; height: 20px; place-items: center; border-radius: 50%; overflow: hidden; background: var(--primary); color: var(--primary-foreground); font-size: 11px; }
+.message-miniapp-icon img { width: 100%; height: 100%; object-fit: cover; }
+.message-miniapp-card > .message-miniapp-title { display: -webkit-box; overflow: hidden; font-weight: 500; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: break-word; }
+.message-miniapp-cover { position: relative; display: grid; height: 192px; overflow: hidden; place-items: center; border-radius: var(--radius-sm); background: var(--muted); }
+.message-miniapp-cover.empty { height: 120px; }
+.message-miniapp-cover > * { width: 100%; height: 100%; }
+.message-miniapp-cover > svg { width: 36px; height: 36px; color: var(--muted-foreground); }
+.message-miniapp-cover > .message-media { position: absolute; inset: 0; }
+.message-miniapp-cover img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
+.message-miniapp-card > footer { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+.message-miniapp-card > footer svg { width: 12px; height: 12px; color: var(--info); }
+.message-miniapp-cover .message-media, .message-miniapp-cover .message-image-preview { width: 100%; height: 100%; }
+.message-miniapp-cover .message-media .message-image-preview img { max-width: 100%; max-height: none; }
+.message-miniapp-card.is-link { cursor: pointer; }
+.message-miniapp-card.is-link:hover { border-color: var(--primary-border); }
+.message-miniapp-card.is-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* The cover belongs to the card: clicks open the page, not the image viewer. */
+.message-miniapp-card.is-link .message-miniapp-cover { pointer-events: none; }

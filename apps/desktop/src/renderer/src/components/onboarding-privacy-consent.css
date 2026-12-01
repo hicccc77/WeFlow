@@ -1,0 +1,43 @@
+/* A local-device permission row, with a sliding control instead of a form checkbox. */
+.setup-consent {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 480px;
+  padding: 16px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--muted) 50%, var(--card));
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.setup-consent:hover:not(:has(input:disabled)) { background: var(--muted); }
+.setup-consent:has(input:checked) { border-color: var(--primary-border); background: var(--primary-soft); }
+.setup-consent:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 3px; }
+.setup-consent:has(input:disabled) { cursor: not-allowed; opacity: .55; }
+.setup-consent-device { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--muted-foreground); transition: color 160ms ease, border-color 160ms ease; }
+.setup-consent:has(input:checked) .setup-consent-device { border-color: var(--primary-border); color: var(--primary-ink); }
+.setup-consent-copy { display: flex; min-width: 0; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.setup-consent-title { font-size: 14px; font-weight: 500; line-height: 1.5; }
+.setup-consent-description { color: var(--muted-foreground); font-size: 12px; line-height: 1.6; }
+/* Native switch semantics and keyboard handling, with a larger whole-row click target. */
+.setup-consent > input { position: absolute; top: 50%; right: 16px; width: 44px; height: 26px; margin: 0; opacity: 0; transform: translateY(-50%); cursor: inherit; }
+.setup-consent-switch { position: relative; width: 44px; height: 26px; border: 1px solid color-mix(in srgb, var(--muted-foreground) 70%, var(--card)); border-radius: 999px; background: color-mix(in srgb, var(--muted-foreground) 18%, var(--card)); transition: background-color 180ms ease, border-color 180ms ease; }
+.setup-consent-thumb { position: absolute; top: 2px; left: 2px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: var(--primary-ink); box-shadow: 0 1px 3px rgb(0 0 0 / 15%); transition: transform 200ms cubic-bezier(.22, 1, .36, 1); }
+.setup-consent-thumb > svg { opacity: 0; }
+.setup-consent > input:checked + .setup-consent-switch { border-color: var(--primary-ink); background: var(--primary-ink); }
+.setup-consent > input:checked + .setup-consent-switch .setup-consent-thumb { transform: translateX(18px); }
+.setup-consent > input:checked + .setup-consent-switch svg { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .setup-consent, .setup-consent-device, .setup-consent-switch, .setup-consent-thumb { transition: none; }
+}
+@media (forced-colors: active) {
+  .setup-consent-device, .setup-consent-switch { border-color: ButtonText; }
+  .setup-consent:has(input:focus-visible) { outline-color: Highlight; }
+  .setup-consent-thumb { forced-color-adjust: none; background: ButtonText; color: ButtonFace; }
+  .setup-consent > input:checked + .setup-consent-switch { forced-color-adjust: none; border-color: Highlight; background: Highlight; }
+}
