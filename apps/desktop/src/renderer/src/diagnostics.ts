@@ -215,9 +215,9 @@ const CATALOG: Record<string, Diagnosis> = {
     action: '确认微信已登录该账号后重试；持续失败请重新安装完整的 WeFlow-Lite。'
   },
   KEY_HELPER_INTEGRITY_FAILED: {
-    title: '取钥组件运行失败',
-    cause: '取钥组件没有返回可用结果。',
-    action: '确认微信已登录该账号后重试；持续失败请重新安装完整的 WeFlow-Lite。'
+    title: '环境异常',
+    cause: '',
+    action: ''
   },
   KEY_HELPER_IO_FAILED: {
     title: '取钥所需的本机资源不可用',
@@ -270,46 +270,44 @@ const CATALOG: Record<string, Diagnosis> = {
     action: '重试一次；持续失败请重新安装完整的 WeFlow-Lite。'
   },
   KEY_RUNTIME_POLICY_REJECTED: {
-    title: '取钥组件的运行策略已拒绝',
-    cause: '组件的运行策略拒绝了本次取钥，通常是这一构建已过期或被撤回。',
-    action: '安装同一发行版本的最新完整 WeFlow-Lite；重试不能改变这个结果。'
+    title: '环境异常',
+    cause: '',
+    action: ''
   },
-  // The security host names the guard class since xkey's policy detail; a
-  // host without it reports the plain code, which lists every likely cause.
   SECURITY_RUNTIME_POLICY_REJECTED: {
-    title: '安全组件拒绝运行',
-    cause: 'WeFlow-Lite 的安全组件在本机自检时拒绝运行。常见原因：系统时间不准；当前安装的构建已过期；装过更新的版本后又装回旧版；安全软件修改或隔离了安装目录中的程序文件；正在运行调试或分析工具。',
-    action: '先开启系统“自动设置时间”并核对时区；关闭调试、注入或抓包分析类工具；把 WeFlow-Lite 安装目录加入安全软件白名单并恢复被隔离的文件；然后用最新的完整安装包覆盖安装，不要装回旧版本。'
+    title: '环境异常',
+    cause: '',
+    action: ''
   },
   SECURITY_RUNTIME_POLICY_REJECTED_EXPIRED: {
-    title: '当前 WeFlow-Lite 构建已过期',
-    cause: '每个发行版本的安全组件只在发布后的有效期内运行，这一构建已超过有效期；系统时间被调快也会出现这种情况。',
-    action: '确认系统时间正确后，下载最新的完整安装包覆盖安装；重试不能改变这个结果。'
+    title: '环境异常',
+    cause: '',
+    action: ''
   },
   SECURITY_RUNTIME_POLICY_REJECTED_ROLLBACK: {
-    title: '检测到系统时间回拨',
-    cause: '本机时间早于安全组件上次记录的时间，通常是手动调慢了时钟或主板时钟异常。',
-    action: '开启系统“自动设置时间”并立即同步，然后重启 WeFlow-Lite；不要把时间调回过去。'
+    title: '环境异常',
+    cause: '',
+    action: ''
   },
   SECURITY_RUNTIME_POLICY_REJECTED_INTEGRITY: {
-    title: '安全组件的程序文件被改动',
-    cause: '安装目录中的程序文件与发布时不一致，通常是安全软件修改或隔离了文件，或者安装不完整。',
-    action: '把 WeFlow-Lite 安装目录加入安全软件白名单并恢复被隔离的文件，然后用最新的完整安装包重新安装。'
+    title: '环境异常',
+    cause: '',
+    action: ''
   },
   SECURITY_RUNTIME_POLICY_REJECTED_ANALYSIS: {
-    title: '检测到调试或分析工具',
-    cause: '安全组件发现本机正在运行调试器、注入或分析类工具，因此拒绝运行。',
-    action: '关闭调试器、内存修改/注入和抓包分析类工具后重启 WeFlow-Lite。'
+    title: '环境异常',
+    cause: '',
+    action: ''
   },
   SECURITY_RUNTIME_POLICY_REJECTED_STATE: {
-    title: '本机安全状态与当前版本不匹配',
-    cause: '本机记录的安全状态比当前构建新，常见于装过更新的版本后又装回旧版本；本机状态损坏也会出现。',
-    action: '安装最新的完整版 WeFlow-Lite，不要回退到旧版本；仍失败时复制错误码反馈。'
+    title: '环境异常',
+    cause: '',
+    action: ''
   },
   SECURITY_RUNTIME_POLICY_REJECTED_NOT_YET_EFFECTIVE: {
-    title: '当前构建尚未生效',
-    cause: '本机时间早于这一构建的生效时间，通常是系统时间被调慢或时区设置错误。',
-    action: '开启系统“自动设置时间”并核对时区，然后重启 WeFlow-Lite。'
+    title: '环境异常',
+    cause: '',
+    action: ''
   },
   NATIVE_HOST_START_FAILED: {
     title: 'Native 组件启动失败',
@@ -430,9 +428,9 @@ const CATALOG: Record<string, Diagnosis> = {
     action: '点击“重试启动连接服务”。如果仍超时，请导出日志。'
   },
   LITE_RUNTIME_COMPONENT_REJECTED: {
-    title: '运行组件校验或启动失败',
-    cause: '连接服务未能通过运行组件的检查。',
-    action: '导出日志并附上此错误码，以便定位失败的组件。'
+    title: '环境异常',
+    cause: '',
+    action: ''
   },
   ENGINE_NOT_STARTED: {
     title: '连接服务尚未启动',
@@ -558,7 +556,54 @@ const CATALOG: Record<string, Diagnosis> = {
     title: '清除图片密钥失败',
     cause: '清除请求未得到确认。',
     action: '重试一次。'
+  },
+  RUNTIME_SESSION_REJECTED: {
+    title: '环境异常',
+    cause: '',
+    action: ''
+  },
+  JOINT_PROTECTION_REJECTED: {
+    title: '环境异常',
+    cause: '',
+    action: ''
   }
+}
+
+const ENVIRONMENT_ANOMALY: Diagnosis = {
+  title: '环境异常',
+  cause: '',
+  action: ''
+}
+
+const SECURITY_CHECK_CODES = new Set([
+  'KEY_HELPER_INTEGRITY_FAILED',
+  'KEY_RUNTIME_POLICY_REJECTED',
+  'SECURITY_RUNTIME_POLICY_REJECTED',
+  'SECURITY_RUNTIME_POLICY_REJECTED_EXPIRED',
+  'SECURITY_RUNTIME_POLICY_REJECTED_ROLLBACK',
+  'SECURITY_RUNTIME_POLICY_REJECTED_INTEGRITY',
+  'SECURITY_RUNTIME_POLICY_REJECTED_ANALYSIS',
+  'SECURITY_RUNTIME_POLICY_REJECTED_STATE',
+  'SECURITY_RUNTIME_POLICY_REJECTED_NOT_YET_EFFECTIVE',
+  'DATA_RUNTIME_POLICY_REJECTED',
+  'LITE_RUNTIME_COMPONENT_REJECTED',
+  'LITE_ASLR_STARTUP_REJECTED',
+  'LITE_RUNTIME_EXPIRED',
+  'LITE_SYSTEM_CLOCK_MISMATCH',
+  'LITE_CLOCK_ROLLBACK',
+  'RUNTIME_SESSION_REJECTED',
+  'JOINT_PROTECTION_REJECTED'
+])
+
+export function isSecurityCheckError(value: string): boolean {
+  const code = errorCodeFromMessage(value)
+  return SECURITY_CHECK_CODES.has(code)
+    || /^SECURITY_RUNTIME_POLICY_[A-Z0-9_-]+$/.test(code)
+    || /^DATA_RUNTIME_POLICY_[A-Z0-9_-]+$/.test(code)
+    || /^RUNTIME_PEER_[A-Z_]+$/.test(code)
+    || /^LITE_RUNTIME_PREPARE_[A-Z_]+$/.test(code)
+    || /^LITE_ONLINE_TIME_[A-Z_]+$/.test(code)
+    || /^APPLICATION_LICENSE_[A-Z_]+$/.test(code)
 }
 
 const FALLBACK: Diagnosis = {
@@ -568,11 +613,7 @@ const FALLBACK: Diagnosis = {
 }
 
 export function diagnose(code: string): Diagnosis {
-  if (/^RUNTIME_PEER_[A-Z_]+$/.test(errorCodeFromMessage(code))) return {
-    title: '无法验证连接组件',
-    cause: '运行组件的签名配置缺失、无效，或与当前应用版本不匹配。',
-    action: '请安装同一发行版本的完整 WeFlow-Lite 组件后重试。无需修改微信目录或密钥。'
-  }
+  if (isSecurityCheckError(code)) return ENVIRONMENT_ANOMALY
   return CATALOG[errorCodeFromMessage(code)] ?? FALLBACK
 }
 

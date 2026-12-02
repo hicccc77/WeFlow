@@ -8,7 +8,7 @@ import { detectedAccountChoices, savedAccountChoices } from '../onboarding-accou
 import { connectOnboardingAccount, onboardingConnectionPhaseText } from '../onboarding-connection'
 import { autoDatabaseKeyCopy, databaseKeyAcquisitionSeconds } from '../database-key-copy'
 import { startDatabaseKeyProgressPoll } from '../database-key-progress'
-import { diagnose, publicDiagnosticCode } from '../diagnostics'
+import { diagnose, isSecurityCheckError, publicDiagnosticCode } from '../diagnostics'
 import { OnboardingAccountIdentity, OnboardingAccountList, accountOption, accountValue } from './OnboardingAccountChoice'
 import { OnboardingPrivacyConsent } from './OnboardingPrivacyConsent'
 import { ImageMediaSettings } from '../features/settings/components/ImageMediaSettings'
@@ -228,9 +228,9 @@ export function OnboardingWizard({ onComplete, onCancel }: Props) {
               </fieldset>}
             </>}
             <Presence>{busy && <MotionParagraph className="setup-progress" role="status"><LoaderCircle size={16} className="spin" /><span>{busy}</span>{busySeconds >= 3 && <span className="setup-elapsed">{busySeconds} 秒</span>}</MotionParagraph>}</Presence>
-            {error && <><SetupError code={error} /><div className="setup-source-actions"><button className="setup-button" type="button" disabled={controlsBusy} onClick={() => void detect()}>{runtimeReady ? '重新检测连接' : '重试启动连接服务'}</button><button className="setup-button" type="button" onClick={() => {
+            {error && <><SetupError code={error} />{!isSecurityCheckError(error) && <><div className="setup-source-actions"><button className="setup-button" type="button" disabled={controlsBusy} onClick={() => void detect()}>{runtimeReady ? '重新检测连接' : '重试启动连接服务'}</button><button className="setup-button" type="button" onClick={() => {
               void navigator.clipboard.writeText(publicDiagnosticCode(error)).then(() => setCopyNotice('错误码已复制。'), () => setCopyNotice('复制失败，请展开错误详情手动复制。'))
-            }}>复制错误码</button></div>{copyNotice && <p role="status">{copyNotice}</p>}</>}
+            }}>复制错误码</button></div>{copyNotice && <p role="status">{copyNotice}</p>}</>}</>}
             {error && /^(?:ACCOUNT_KEY_REQUIRED|ACCOUNT_DATABASE_KEY_REQUIRED|ACCOUNT_NATIVE_OPEN_KEY_REJECTED|NATIVE_WCDB_OPEN_KEY_REJECTED)$/.test(error) && <div className="setup-source-actions"><button className="setup-button" type="button" disabled={controlsBusy} onClick={() => void connect(true)}>重新获取数据库密钥</button></div>}
             {removalNotice && <p className="setup-note" role="status">{removalNotice}</p>}
             {accounts.filter(account => account.removalPending).map(account => <div key={account.id} className="setup-source-panel">
@@ -263,6 +263,9 @@ export function OnboardingWizard({ onComplete, onCancel }: Props) {
 
 function SetupError({ code: input }: { code: string }) {
   const code = publicDiagnosticCode(input)
+  if (isSecurityCheckError(code)) {
+    return <div className="setup-error" role="alert"><strong>环境异常</strong><ErrorLogExport error={code} /></div>
+  }
   const local: Record<string, string> = {
     ONBOARDING_ACCOUNT_SELECTION_REQUIRED: '这个目录包含多个账号，请选择具体的账号目录后重试。',
     ONBOARDING_SOURCE_ACCOUNT_MISMATCH: '账号与目录不匹配，请重新选择当前账号的目录。',

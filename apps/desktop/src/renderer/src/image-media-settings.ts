@@ -1,4 +1,5 @@
 import type { ImageMediaStatus } from '../../shared/bridge'
+import { isSecurityCheckError } from './diagnostics.ts'
 
 export type ImageMediaOperation = 'status' | 'verify' | 'auto' | 'memory' | 'manual' | 'clear'
 export type ImageMediaSettingsState = {
@@ -43,10 +44,11 @@ const verificationPendingCodes = new Set([
 /** Only known diagnostic identifiers can reach the view; never render IPC text. */
 export function safeImageMediaCode(reason: unknown, fallback = 'IMAGE_MEDIA_OPERATION_FAILED'): string {
   const text = reason instanceof Error ? reason.message : typeof reason === 'string' ? reason : ''
-  return text.match(/\b[A-Z][A-Z0-9_]+\b/g)?.find(code => safeCodes.has(code)) ?? fallback
+  return text.match(/\b[A-Z][A-Z0-9_]+\b/g)?.find(code => safeCodes.has(code) || isSecurityCheckError(code)) ?? fallback
 }
 
 export function imageMediaErrorLabel(code: string): string {
+  if (isSecurityCheckError(code)) return '环境异常'
   if (code === 'IMAGE_KEY_NOT_CONFIGURED' || code === 'NATIVE_IMAGE_KEY_UNAVAILABLE') return '尚未设置图片密钥，请先自动获取或手动输入。'
   if (code === 'IMAGE_KEY_INPUT_INVALID') return '请填写 0–255 的数值和 32 位十六进制密钥。'
   if (code === 'IMAGE_KEY_TEMPLATE_NOT_FOUND') return '未找到可验证的近期图片，请先在微信中打开一张图片，再重新获取。'
@@ -60,7 +62,6 @@ export function imageMediaErrorLabel(code: string): string {
   if (code === 'IMAGE_KEY_PROVIDER_AUTH_FAILED') return '自动获取组件的调用校验失败，请重启 WeFlow-Lite 后重试。'
   if (code === 'IMAGE_KEY_HELPER_FAILED' || code === 'IMAGE_KEY_HELPER_OUTPUT_INVALID' || code === 'KEY_HELPER_OUTPUT_INVALID') return '取钥辅助程序执行失败，请确认微信已打开后重试；详情见日志 image-key.log。'
   if (code === 'IMAGE_KEY_HELPER_START_FAILED' || code === 'IMAGE_KEY_HELPER_PATH_INVALID' || code === 'KEY_HELPER_START_FAILED' || code === 'KEY_HELPER_PATH_INVALID') return '取钥辅助程序未能启动，请重启或重新安装 WeFlow-Lite。'
-  if (code === 'KEY_RUNTIME_POLICY_REJECTED') return '取钥组件的运行策略拒绝了本次操作，请重启 WeFlow-Lite 后重试。'
   if (code === 'IMAGE_KEY_DAT_VERIFICATION_FAILED') return '缓存密钥无法解开本机图片，请确认账号与微信登录状态后重试。'
   if (code === 'IMAGE_KEY_RESPONSE_INVALID') return '引擎返回的密钥结果不完整，请重试；详情见日志 image-key.log。'
   if (code === 'IMAGE_KEY_AUTO_PLATFORM_UNSUPPORTED') return '当前系统暂不支持自动获取，请手动输入密钥。'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { diagnose, errorCodeFromMessage, isKnownErrorCode, publicDiagnosticCode } from './diagnostics.ts'
+import { diagnose, errorCodeFromMessage, isKnownErrorCode, isSecurityCheckError, publicDiagnosticCode } from './diagnostics.ts'
 
 describe('onboarding diagnostics catalog', () => {
   it('maps known codes to cause and single next action', () => {
@@ -28,15 +28,27 @@ describe('onboarding diagnostics catalog', () => {
 })
 
 describe('security runtime guard rejections', () => {
-  it('explains the plain host rejection and each guard class the host names', () => {
-    const plain = diagnose('Error: SECURITY_RUNTIME_POLICY_REJECTED')
-    assert.equal(plain.title, '安全组件拒绝运行')
-    for (const hint of ['系统时间', '过期', '旧版', '安全软件', '调试']) assert.ok(plain.cause.includes(hint), hint)
-    for (const reason of ['EXPIRED', 'ROLLBACK', 'INTEGRITY', 'ANALYSIS', 'STATE', 'NOT_YET_EFFECTIVE']) {
-      const code = `SECURITY_RUNTIME_POLICY_REJECTED_${reason}`
-      assert.equal(isKnownErrorCode(code), true, code)
-      assert.equal(publicDiagnosticCode(`Error: ${code}`), code)
-      assert.notEqual(diagnose(code).title, plain.title, code)
+  it('reduces all security check errors to 环境异常 without details or hints', () => {
+    const securityCodes = [
+      'SECURITY_RUNTIME_POLICY_REJECTED',
+      ...['EXPIRED', 'ROLLBACK', 'INTEGRITY', 'ANALYSIS', 'STATE', 'NOT_YET_EFFECTIVE'].map(
+        reason => `SECURITY_RUNTIME_POLICY_REJECTED_${reason}`
+      ),
+      'KEY_RUNTIME_POLICY_REJECTED',
+      'KEY_HELPER_INTEGRITY_FAILED',
+      'LITE_RUNTIME_COMPONENT_REJECTED',
+      'RUNTIME_SESSION_REJECTED',
+      'JOINT_PROTECTION_REJECTED',
+      'RUNTIME_PEER_SIGNATURE_INVALID'
+    ]
+    for (const code of securityCodes) {
+      assert.equal(isSecurityCheckError(`Error: ${code}`), true, code)
+      assert.equal(publicDiagnosticCode(`Error: ${code}`), code, code)
+      const result = diagnose(`Error: ${code}`)
+      assert.deepEqual(result, { title: '环境异常', cause: '', action: '' }, code)
+    }
+    for (const nonSecurity of ['ACCOUNT_HANDLE_NOT_OPEN', 'ENGINE_NOT_STARTED', 'ACCOUNT_KEY_REQUIRED']) {
+      assert.equal(isSecurityCheckError(nonSecurity), false, nonSecurity)
     }
   })
 })

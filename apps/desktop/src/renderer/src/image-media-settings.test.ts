@@ -187,7 +187,7 @@ test('bounded sample scanning and key-helper timeouts retain safe actionable dia
     ['IMAGE_KEY_HELPER_FAILED', 'image-key.log'],
     ['IMAGE_KEY_HELPER_OUTPUT_INVALID', 'image-key.log'],
     ['IMAGE_KEY_HELPER_START_FAILED', '重新安装'],
-    ['KEY_RUNTIME_POLICY_REJECTED', '运行策略'],
+    ['KEY_RUNTIME_POLICY_REJECTED', '环境异常'],
     ['IMAGE_KEY_DAT_VERIFICATION_FAILED', '无法解开'],
     ['IMAGE_KEY_RESPONSE_INVALID', 'image-key.log'],
     ['IMAGE_KEY_AUTO_PLATFORM_UNSUPPORTED', '手动输入']
@@ -198,6 +198,9 @@ test('bounded sample scanning and key-helper timeouts retain safe actionable dia
   }
   assert.notEqual(imageMediaErrorLabel('IMAGE_KEY_SCAN_LIMIT'), imageMediaErrorLabel('IMAGE_KEY_TEMPLATE_NOT_FOUND'))
   assert.doesNotMatch(imageMediaErrorLabel('IMAGE_KEY_SCAN_LIMIT'), /未找到|没有样本|打开一张图片/)
+  assert.equal(safeImageMediaCode(new Error('Error: SECURITY_RUNTIME_POLICY_REJECTED')), 'SECURITY_RUNTIME_POLICY_REJECTED')
+  assert.equal(imageMediaErrorLabel('SECURITY_RUNTIME_POLICY_REJECTED'), '环境异常')
+  assert.equal(imageMediaErrorLabel('RUNTIME_SESSION_REJECTED'), '环境异常')
 })
 
 test('incomplete sample validation preserves saved keys instead of calling them missing or invalid', () => {

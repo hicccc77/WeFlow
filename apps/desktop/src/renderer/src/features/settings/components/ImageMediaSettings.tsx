@@ -3,6 +3,7 @@ import { type StatusTone } from '../../../components/ui/status-chip'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
+import { isSecurityCheckError } from '../../../diagnostics'
 import { ImageMediaSettingsController, imageMediaPresentation, imageMediaQueryKeys, safeImageMediaCode, type ImageMediaSettingsState } from '../../../image-media-settings'
 import { parseImageKeyInput } from '../../../workspace-settings'
 import { StatusChip } from '../../../components/ui/status-chip'
@@ -106,7 +107,7 @@ export function ImageMediaSettings({ accountId, onStateChange, embedded = false 
       <dl className="st-kv">
         <dt>密钥</dt><dd>{status ? status.enabled ? '已保存' : '未设置' : '尚未读取'}</dd>
         <dt>图片样本</dt><dd>{status?.verified ? '验证成功' : '尚未验证'}</dd>
-        {diagnosticCode && <><dt>状态代码</dt><dd className="st-mono">{diagnosticCode}</dd></>}
+        {diagnosticCode && !isSecurityCheckError(diagnosticCode) && <><dt>状态代码</dt><dd className="st-mono">{diagnosticCode}</dd></>}
       </dl>
       {status?.enabled && <div><ActionButton size="sm" variant="danger" disabled={busy || !accountId}
         onClick={() => { setXorKey(''); setAesKeyHex(''); void controller.run('clear') }}>清除图片设置</ActionButton></div>}
