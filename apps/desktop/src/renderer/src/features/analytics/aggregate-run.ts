@@ -136,7 +136,7 @@ export async function runAggregateAnalysis<S extends AggregateScope>(api: Aggreg
       if (snapshot.state === 'canceled') throw new Error(AGGREGATE_CANCELED)
       if (snapshot.conversationsDone === lastDone && snapshot.conversationsFailed === lastFailed) {
         idlePolls++
-        await pause(Math.min(800, 100 + idlePolls * 100), signal)
+        await pause(Math.min(250, 80 + idlePolls * 40), signal)
       } else {
         lastDone = snapshot.conversationsDone
         lastFailed = snapshot.conversationsFailed

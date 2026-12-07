@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto'
-import { existsSync, lstatSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync } from 'node:fs'
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
 /**
  * Resolve the private child-process environment once at the Electron Main
@@ -94,10 +94,272 @@ export function runtimeEnvironment(
   // Keep the workspace available for diagnostics without ever forwarding a
   // relative component path to a privileged child.
   environment.ALPHA_WORKSPACE_ROOT = workspace
+  for (const name of ['ALPHA_N6F_SHELL_DIGEST_HEX', 'ALPHA_N6F_EXPECTED_SHELL_DIGEST_HEX', 'ALPHA_N6F_RUNTIME_TAG_HEX']) {
+    const raw = environment[name]?.trim()
+    if (raw !== undefined && raw !== '') {
+      if (!/^[0-9a-f]{64}$/i.test(raw)) throw new Error('ALPHA_N6F_DIGEST_INVALID')
+      environment[name] = raw.toLowerCase()
+    } else if (environment[name] !== undefined) {
+      delete environment[name]
+    }
+  }
   return environment
 }
 
-export async function prepareRuntimeEnvironment(environment: NodeJS.ProcessEnv): Promise<void> {
+function validateTrustDigestEntries(
+  manifest: unknown,
+  expectedSchema: string,
+  domain: string,
+  allowLegacyEntries = false
+): string {
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  const record = manifest as Record<string, unknown>
+  if (record.schema !== undefined && record.schema !== expectedSchema) {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  const keyMapRaw = record.keys ?? (allowLegacyEntries ? record.entries : undefined)
+  if (!keyMapRaw || typeof keyMapRaw !== 'object' || Array.isArray(keyMapRaw)) {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  const keyMap = keyMapRaw as Record<string, unknown>
+  const names = Object.keys(keyMap).sort()
+  if (names.length === 0) {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  const hash = createHash('sha256')
+  hash.update(domain)
+  for (const name of names) {
+    const entry = keyMap[name] as Record<string, unknown> | undefined
+    if (!entry || typeof entry !== 'object' || typeof entry.kid !== 'string' || !entry.kid
+      || typeof entry.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(entry.sha256)) {
+      throw new Error('AVM_TAMPER_SHELL_BINDING')
+    }
+    hash.update(`${name}:${entry.kid}:${entry.sha256.toLowerCase()}\0`)
+  }
+  return hash.digest('hex')
+}
+
+export function computeComponentTrustBindingDigestFromManifest(manifest: unknown): string {
+  return validateTrustDigestEntries(manifest, 'alpha.component-trust.v2', 'alpha.component-trust.n6f.v1\0', true)
+}
+
+export function computeLicenseTrustBindingDigestFromManifest(manifest: unknown): string {
+  return validateTrustDigestEntries(manifest, 'alpha.license-trust.v2', 'alpha.license-trust.n6f.v1\0', false)
+}
+
+export function computeN6fShellBindingDigest(headerSha256Hex: string, componentTrustHex: string, licenseTrustHex: string): string {
+  const hash = createHash('sha256')
+  hash.update('arcana.n6f.shell-binding.v1\0')
+  hash.update(String(headerSha256Hex ?? '').trim().toLowerCase())
+  hash.update('\0')
+  hash.update(String(componentTrustHex ?? '').trim().toLowerCase())
+  hash.update('\0')
+  hash.update(String(licenseTrustHex ?? '').trim().toLowerCase())
+  return hash.digest('hex')
+}
+
+function withNoAsar<T>(fn: () => T): T {
+  const proc = process as unknown as { noAsar?: boolean }
+  const prev = proc.noAsar
+  proc.noAsar = true
+  try {
+    return fn()
+  } finally {
+    if (prev === undefined) delete proc.noAsar
+    else proc.noAsar = prev
+  }
+}
+
+export function readAsarHeaderSha256(archivePath: string): string {
+  return withNoAsar(() => {
+    const fd = openSync(archivePath, 'r')
+    try {
+      const sizeBuf = Buffer.alloc(8)
+      if (readSync(fd, sizeBuf, 0, 8, 0) !== 8) throw new Error('AVM_TAMPER_SHELL_BINDING')
+      const headerSize = sizeBuf.readUInt32LE(4)
+      if (headerSize < 8 || headerSize > 64 * 1024 * 1024) throw new Error('AVM_TAMPER_SHELL_BINDING')
+      const headerBuf = Buffer.alloc(headerSize)
+      if (readSync(fd, headerBuf, 0, headerSize, 8) !== headerSize) throw new Error('AVM_TAMPER_SHELL_BINDING')
+      const stringLength = headerBuf.readUInt32LE(4)
+      if (8 + stringLength > headerSize) throw new Error('AVM_TAMPER_SHELL_BINDING')
+      const headerBytes = headerBuf.subarray(8, 8 + stringLength)
+      return createHash('sha256').update(headerBytes).digest('hex')
+    } finally {
+      closeSync(fd)
+    }
+  })
+}
+
+function decodeSignedEnvelopePayload(
+  rawJson: string,
+  expectedEnvelopeSchema: string
+): { payload: string; signature: string; decoded: Record<string, unknown> } {
+  let envelope: unknown
+  try {
+    envelope = JSON.parse(rawJson)
+  } catch {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  const record = envelope as Record<string, unknown>
+  if (
+    record.schema !== expectedEnvelopeSchema
+    || typeof record.payload !== 'string'
+    || !record.payload
+    || typeof record.signature !== 'string'
+    || !record.signature
+  ) {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  let decoded: unknown
+  try {
+    decoded = JSON.parse(Buffer.from(record.payload, 'base64url').toString('utf8'))
+  } catch {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  return {
+    payload: record.payload,
+    signature: record.signature,
+    decoded: decoded as Record<string, unknown>
+  }
+}
+
+export function computeRuntimePayloadBindingDigests(payloadDir: string): {
+  callerDigest: string
+  canonicalDigest: string
+} {
+  const callerPath = join(payloadDir, 'caller.json')
+  const canonicalPath = join(payloadDir, 'canonical', 'canonical-set.json')
+  if (!existsSync(callerPath) || !existsSync(canonicalPath)) {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  const caller = decodeSignedEnvelopePayload(readFileSync(callerPath, 'utf8'), 'weflow-lite.runtime-caller.v1')
+  if (typeof caller.decoded.packaged !== 'string' && typeof caller.decoded.release !== 'string') {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  const callerDigest = createHash('sha256')
+    .update('alpha.runtime-caller.n6f.v1\0')
+    .update(caller.payload)
+    .update('\0')
+    .update(caller.signature)
+    .digest('hex')
+
+  const canonical = decodeSignedEnvelopePayload(readFileSync(canonicalPath, 'utf8'), 'weflow-lite.canonical-envelope.v1')
+  if (
+    canonical.decoded.schema !== 'weflow-lite.canonical-set.v1'
+    || !Array.isArray(canonical.decoded.files)
+    || canonical.decoded.files.length === 0
+  ) {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  const canonicalHash = createHash('sha256')
+    .update('alpha.canonical-set.n6f.v1\0')
+    .update(canonical.payload)
+    .update('\0')
+    .update(canonical.signature)
+  const peerManifestSealedPath = join(payloadDir, 'canonical', 'peer-state.dat.sealed')
+  if (existsSync(peerManifestSealedPath)) {
+    const peerDigest = createHash('sha256').update(readFileSync(peerManifestSealedPath)).digest('hex')
+    canonicalHash.update('\0peer-manifest\0').update(peerDigest)
+  }
+  return {
+    callerDigest,
+    canonicalDigest: canonicalHash.digest('hex')
+  }
+}
+
+export function resolveDesktopN6fEnvironment(options: {
+  resourcesRoot: string
+  binRoot?: string
+  isPackaged?: boolean
+}): NodeJS.ProcessEnv {
+  const searchDirs = [options.binRoot, join(options.resourcesRoot, 'bin'), options.resourcesRoot].filter(
+    (value): value is string => Boolean(value)
+  )
+  const trustDir = searchDirs.find(dir =>
+    existsSync(join(dir, 'component-trust.json')) || existsSync(join(dir, 'license-trust.json'))
+  )
+  const asarPath = join(options.resourcesRoot, 'app.asar')
+  const hasAsar = withNoAsar(() => existsSync(asarPath))
+  if (trustDir) {
+    const compPath = join(trustDir, 'component-trust.json')
+    const licPath = join(trustDir, 'license-trust.json')
+    if (!existsSync(compPath) || !existsSync(licPath)) {
+      throw new Error('AVM_TAMPER_SHELL_BINDING')
+    }
+    if (!hasAsar && !options.isPackaged) {
+      return {}
+    }
+    if (!hasAsar) {
+      throw new Error('AVM_TAMPER_SHELL_BINDING')
+    }
+    let compManifest: unknown
+    let licManifest: unknown
+    try {
+      compManifest = JSON.parse(readFileSync(compPath, 'utf8'))
+      licManifest = JSON.parse(readFileSync(licPath, 'utf8'))
+    } catch {
+      throw new Error('AVM_TAMPER_SHELL_BINDING')
+    }
+    const compDigest = computeComponentTrustBindingDigestFromManifest(compManifest)
+    const licDigest = computeLicenseTrustBindingDigestFromManifest(licManifest)
+    const headerSha256 = readAsarHeaderSha256(asarPath)
+    const shellDigest = computeN6fShellBindingDigest(headerSha256, compDigest, licDigest)
+    return {
+      ALPHA_N6F_SHELL_DIGEST_HEX: shellDigest,
+      ALPHA_N6F_EXPECTED_SHELL_DIGEST_HEX: shellDigest
+    }
+  }
+
+  const payloadSearchDirs = [
+    join(options.resourcesRoot, 'runtime-payload'),
+    options.binRoot ? join(dirname(options.binRoot), 'runtime-payload') : undefined,
+    join(options.resourcesRoot, 'runtime', 'runtime-payload'),
+    options.resourcesRoot
+  ].filter((value): value is string => Boolean(value))
+  const payloadDir = payloadSearchDirs.find(dir =>
+    existsSync(join(dir, 'caller.json')) || existsSync(join(dir, 'canonical', 'canonical-set.json'))
+  )
+  if (!payloadDir) {
+    if (options.isPackaged || hasAsar) throw new Error('AVM_TAMPER_SHELL_BINDING')
+    return {}
+  }
+  if (!hasAsar && !options.isPackaged) {
+    return {}
+  }
+  if (!hasAsar) {
+    throw new Error('AVM_TAMPER_SHELL_BINDING')
+  }
+  const { callerDigest, canonicalDigest } = computeRuntimePayloadBindingDigests(payloadDir)
+  const headerSha256 = readAsarHeaderSha256(asarPath)
+  const shellDigest = computeN6fShellBindingDigest(headerSha256, callerDigest, canonicalDigest)
+  return {
+    ALPHA_N6F_SHELL_DIGEST_HEX: shellDigest,
+    ALPHA_N6F_EXPECTED_SHELL_DIGEST_HEX: shellDigest
+  }
+}
+
+export async function prepareRuntimeEnvironment(
+  environment: NodeJS.ProcessEnv,
+  n6fOptions?: { resourcesRoot?: string; binRoot?: string; isPackaged?: boolean }
+): Promise<void> {
+  if (n6fOptions?.resourcesRoot) {
+    Object.assign(
+      environment,
+      resolveDesktopN6fEnvironment({
+        resourcesRoot: n6fOptions.resourcesRoot,
+        binRoot: n6fOptions.binRoot,
+        isPackaged: n6fOptions.isPackaged
+      })
+    )
+  }
   const dataRoot = requiredAbsolutePath(environment, 'ALPHA_DATA_DIR')
   const snapshotRoot = requiredAbsolutePath(environment, 'ALPHA_WCDB_SNAPSHOT_ROOT')
   const vaultRoot = requiredAbsolutePath(environment, 'ALPHA_NATIVE_VAULT_DIR')

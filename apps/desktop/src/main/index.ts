@@ -777,7 +777,7 @@ if (primaryInstance) app.whenReady().then(async () => {
           const parent = reportWindow(event, target)
           if (!parent) throw Error('REPORT_EXPORT_SENDER_INVALID')
           const result = await dialog.showSaveDialog(parent, {
-            title: '保存 AI 回复图片', defaultPath: defaultName, filters: [{ name: 'PNG 图片', extensions: ['png'] }]
+            title: '保存报告图片', defaultPath: defaultName, filters: [{ name: 'PNG 图片', extensions: ['png'] }]
           })
           return result.canceled ? undefined : result.filePath
         },
@@ -1087,7 +1087,11 @@ if (primaryInstance) app.whenReady().then(async () => {
       if (accountChanging || engine.getStatus().state !== 'ready') throw new IntegrationError('ACCOUNT_CONTEXT_CHANGED', 409)
     }
   })
-  await integration.start()
+  // Start local integration listeners in the background so DPAPI/RPC overhead
+  // does not delay opening the desktop main window.
+  void integration.start().catch(error => {
+    appLog.record({ module: 'integration', operation: 'start', outcome: 'failed', code: error instanceof Error ? error.message : 'INTEGRATION_START_FAILED' })
+  })
 
   splash?.stage('正在打开主窗口…', .85)
 

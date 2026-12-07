@@ -243,6 +243,8 @@
 .export-content-inline { display: flex; align-items: center; gap: 4px; }
 .export-content-inline .export-dialog-check { align-items: center; font-size: var(--font-caption); }
 .export-content-inline .export-dialog-check input { margin-top: 0; }
+.export-image-key-warning { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent); border-radius: var(--radius-sm); background: var(--warning-soft); color: var(--foreground); font-size: var(--font-caption); line-height: 1.5; }
+.export-dialog .export-image-key-warning button.export-content-link { min-height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--card); color: var(--primary-ink); font-weight: 600; cursor: pointer; }
 .export-dialog-segments.is-modes label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; }
 .export-dialog-segments.is-modes label small { color: var(--muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
 .export-dialog-segments.is-modes label.is-selected small { color: var(--primary-ink); opacity: .85; }

@@ -6,9 +6,13 @@ import { join, resolve } from 'node:path'
 import { describe, it } from 'node:test'
 
 import {
+  computeN6fShellBindingDigest,
   prepareRuntimeEnvironment,
+  readAsarHeaderSha256,
+  resolveDesktopN6fEnvironment,
   runtimeEnvironment
 } from './runtime-config.ts'
+import { createHash } from 'node:crypto'
 
 describe('private runtime configuration', () => {
   it('pins the artifact root passed to Engine without changing explicit overrides', () => {
@@ -141,5 +145,161 @@ it('preserves an explicit WCDB provider without substitution', () => {
       ALPHA_WCDB_LIBRARY_PATH: override
     })
     assert.equal(environment.ALPHA_WCDB_LIBRARY_PATH, override)
+  }
+})
+
+it('computes and validates N6f shell binding digests for packaged trust roots and ASAR headers', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'alpha-runtime-n6f-'))
+  try {
+    const resources = join(root, 'resources')
+    const bin = join(resources, 'bin')
+    await mkdir(bin, { recursive: true })
+    const headerJson = JSON.stringify({ files: { 'package.json': { size: 2, offset: '0' } } })
+    const headerBytes = Buffer.from(headerJson, 'utf8')
+    const headerBuf = Buffer.alloc(8 + headerBytes.length)
+    headerBuf.writeUInt32LE(headerBytes.length + 4, 0)
+    headerBuf.writeUInt32LE(headerBytes.length, 4)
+    headerBytes.copy(headerBuf, 8)
+    const sizeBuf = Buffer.alloc(8)
+    sizeBuf.writeUInt32LE(4, 0)
+    sizeBuf.writeUInt32LE(headerBuf.length, 4)
+    const asarPath = join(resources, 'app.asar')
+    await writeFile(asarPath, Buffer.concat([sizeBuf, headerBuf, Buffer.from('{}')]))
+
+    const comp = {
+      schema: 'alpha.component-trust.v2',
+      keys: {
+        artifact: { kid: 'art-v1', sha256: 'a'.repeat(64) },
+        delivery: { kid: 'del-v1', sha256: 'b'.repeat(64) }
+      }
+    }
+    const lic = {
+      schema: 'alpha.license-trust.v2',
+      keys: {
+        response: { kid: 'resp-v1', sha256: 'c'.repeat(64) },
+        lease: { kid: 'lease-v1', sha256: 'd'.repeat(64) }
+      }
+    }
+    await writeFile(join(bin, 'component-trust.json'), JSON.stringify(comp))
+    await writeFile(join(bin, 'license-trust.json'), JSON.stringify(lic))
+
+    const n6f = resolveDesktopN6fEnvironment({ resourcesRoot: resources, binRoot: bin, isPackaged: true })
+    assert.match(n6f.ALPHA_N6F_SHELL_DIGEST_HEX!, /^[0-9a-f]{64}$/)
+    assert.equal(n6f.ALPHA_N6F_EXPECTED_SHELL_DIGEST_HEX, n6f.ALPHA_N6F_SHELL_DIGEST_HEX)
+
+    const env = runtimeEnvironment(root, join(root, 'host'), join(root, 'data'), { ALPHA_NATIVE_VAULT_KEY_PROVIDER: 'file' })
+    await prepareRuntimeEnvironment(env, { resourcesRoot: resources, binRoot: bin, isPackaged: true })
+    assert.equal(env.ALPHA_N6F_SHELL_DIGEST_HEX, n6f.ALPHA_N6F_SHELL_DIGEST_HEX)
+
+    const expectedHeaderSha = createHash('sha256').update(headerBytes).digest('hex')
+    assert.equal(readAsarHeaderSha256(asarPath), expectedHeaderSha)
+    assert.notEqual(
+      computeN6fShellBindingDigest(expectedHeaderSha, '1'.repeat(64), '2'.repeat(64)),
+      n6f.ALPHA_N6F_SHELL_DIGEST_HEX
+    )
+
+    // Tampered license trust must fail closed
+    await writeFile(join(bin, 'license-trust.json'), JSON.stringify({ schema: 'alpha.license-trust.v2', keys: {} }))
+    assert.throws(
+      () => resolveDesktopN6fEnvironment({ resourcesRoot: resources, binRoot: bin, isPackaged: true }),
+      /AVM_TAMPER_SHELL_BINDING/
+    )
+
+    // Invalid explicit N6f env digest is rejected
+    assert.throws(
+      () => runtimeEnvironment(root, join(root, 'host'), join(root, 'data'), { ALPHA_N6F_SHELL_DIGEST_HEX: 'not-hex' }),
+      /ALPHA_N6F_DIGEST_INVALID/
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('computes N6f shell binding digests for packaged runtime-payload layout without trust json files', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'alpha-runtime-payload-n6f-'))
+  try {
+    const resources = join(root, 'resources')
+    const payloadDir = join(resources, 'runtime-payload')
+    const canonicalDir = join(payloadDir, 'canonical')
+    await mkdir(canonicalDir, { recursive: true })
+
+    const headerJson = JSON.stringify({ files: { 'package.json': { size: 2, offset: '0' } } })
+    const headerBytes = Buffer.from(headerJson, 'utf8')
+    const headerBuf = Buffer.alloc(8 + headerBytes.length)
+    headerBuf.writeUInt32LE(headerBytes.length + 4, 0)
+    headerBuf.writeUInt32LE(headerBytes.length, 4)
+    headerBytes.copy(headerBuf, 8)
+    const sizeBuf = Buffer.alloc(8)
+    sizeBuf.writeUInt32LE(4, 0)
+    sizeBuf.writeUInt32LE(headerBuf.length, 4)
+    await writeFile(join(resources, 'app.asar'), Buffer.concat([sizeBuf, headerBuf, Buffer.from('{}')]))
+
+    // Missing both trust layouts when packaged/app.asar present must fail closed
+    assert.throws(
+      () => resolveDesktopN6fEnvironment({ resourcesRoot: resources, isPackaged: true }),
+      /AVM_TAMPER_SHELL_BINDING/
+    )
+
+    const encodePayload = (obj: unknown) => Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url')
+    const makeCaller = (releaseHash: string) => ({
+      schema: 'weflow-lite.runtime-caller.v1',
+      payload: encodePayload({ release: releaseHash, packaged: 'c'.repeat(64) }),
+      signature: 'sig-caller-1'
+    })
+    const makeCanonical = (fileSha: string) => ({
+      schema: 'weflow-lite.canonical-envelope.v1',
+      payload: encodePayload({
+        schema: 'weflow-lite.canonical-set.v1',
+        files: [{ path: 'alpha-engine.exe', size: 123, sha256: fileSha }]
+      }),
+      signature: 'sig-canonical-1'
+    })
+
+    await writeFile(join(payloadDir, 'caller.json'), JSON.stringify(makeCaller('a'.repeat(64))))
+    await writeFile(join(canonicalDir, 'canonical-set.json'), JSON.stringify(makeCanonical('b'.repeat(64))))
+    await writeFile(join(canonicalDir, 'peer-state.dat.sealed'), Buffer.from('sealed-peer-manifest-v1'))
+
+    const n6f1 = resolveDesktopN6fEnvironment({ resourcesRoot: resources, isPackaged: true })
+    assert.match(n6f1.ALPHA_N6F_SHELL_DIGEST_HEX!, /^[0-9a-f]{64}$/)
+    assert.equal(n6f1.ALPHA_N6F_EXPECTED_SHELL_DIGEST_HEX, n6f1.ALPHA_N6F_SHELL_DIGEST_HEX)
+
+    // Mutating canonical-set.json changes digest
+    await writeFile(join(canonicalDir, 'canonical-set.json'), JSON.stringify(makeCanonical('d'.repeat(64))))
+    const n6f2 = resolveDesktopN6fEnvironment({ resourcesRoot: resources, isPackaged: true })
+    assert.notEqual(n6f2.ALPHA_N6F_SHELL_DIGEST_HEX, n6f1.ALPHA_N6F_SHELL_DIGEST_HEX)
+
+    // Mutating caller.json changes digest
+    await writeFile(join(payloadDir, 'caller.json'), JSON.stringify(makeCaller('e'.repeat(64))))
+    const n6f3 = resolveDesktopN6fEnvironment({ resourcesRoot: resources, isPackaged: true })
+    assert.notEqual(n6f3.ALPHA_N6F_SHELL_DIGEST_HEX, n6f2.ALPHA_N6F_SHELL_DIGEST_HEX)
+
+    // Corrupt JSON fails closed
+    await writeFile(join(canonicalDir, 'canonical-set.json'), '{not-json')
+    assert.throws(
+      () => resolveDesktopN6fEnvironment({ resourcesRoot: resources, isPackaged: true }),
+      /AVM_TAMPER_SHELL_BINDING/
+    )
+
+    // ASAR header reader restores process.noAsar across success and failure
+    const proc = process as unknown as { noAsar?: boolean }
+    const origNoAsar = proc.noAsar
+    try {
+      delete proc.noAsar
+      readAsarHeaderSha256(join(resources, 'app.asar'))
+      assert.equal(proc.noAsar, undefined)
+
+      proc.noAsar = false
+      await writeFile(join(resources, 'corrupt.asar'), Buffer.from('short'))
+      assert.throws(
+        () => readAsarHeaderSha256(join(resources, 'corrupt.asar')),
+        /AVM_TAMPER_SHELL_BINDING/
+      )
+      assert.equal(proc.noAsar, false)
+    } finally {
+      if (origNoAsar === undefined) delete proc.noAsar
+      else proc.noAsar = origNoAsar
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
   }
 })

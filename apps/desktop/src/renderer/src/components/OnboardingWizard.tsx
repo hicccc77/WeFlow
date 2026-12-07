@@ -44,7 +44,9 @@ export function OnboardingWizard({ onComplete, onCancel }: Props) {
   const alive = useRef(true)
   const started = useRef(false)
   const connected = canCompleteOnboarding(probe)
-  const imageBusy = Boolean(imageState?.operation)
+  // Passive initial image-status probing must not gate entering the workspace
+  // or changing accounts; only active image-key mutations hold wizard controls.
+  const imageBusy = Boolean(imageState?.operation && imageState.operation !== 'status')
   const imageConfigured = imageState?.accountId === probe?.selectedAccount?.id && imageState?.status?.enabled === true
 
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
@@ -130,7 +132,7 @@ export function OnboardingWizard({ onComplete, onCancel }: Props) {
         mode: manual && !forceAcquire ? 'manual' : 'auto', databaseKeyHex: manual && !forceAcquire ? key : undefined,
         forceAcquire, onPhase: phase => { if (alive.current) setBusy(onboardingConnectionPhaseText(phase)) },
         acquireTimeoutSeconds: databaseKeyAcquisitionSeconds(platform, 120),
-        acquisitionProgress: id => startDatabaseKeyProgressPoll(id, window.weflowLite.accounts, platform, setBusy)
+        acquisitionProgress: id => startDatabaseKeyProgressPoll(id, window.weflowLite.accounts, platform, label => { if (alive.current) setBusy(label) })
       }, window.weflowLite.accounts)
       if (!alive.current) return
       setKey(''); setShowKey(false); setSourcePanel(null)

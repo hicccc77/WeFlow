@@ -4,6 +4,7 @@ import { Download, ListChecks, RotateCcw } from 'lucide-react'
 import { useNavigation } from '../../../../app/use-navigation'
 import { useWorkspace } from '../../../../app/workspace-context'
 import { PortalWindow } from '../../../../components/window/PortalWindow'
+import { ImageKeyDialog } from '../../../settings/components/ImageKeyDialog'
 import { scopeTypeCounts } from '../../export-center-model'
 import { requestExportTaskCenter, type ExportDialogRequest } from '../../export-dialog-store'
 import { exportTaskBlocking, exportTasksBlocked, useExportTask, useExportTasks } from '../../export-tasks'
@@ -31,6 +32,16 @@ export function ExportDialog({ request, onClose }: { request: ExportDialogReques
   const { capabilities } = capabilityState
   const draft = useExportDraft({ accountId: request.accountId, scope: request.conversations, accountScope: `${request.accountId}:${openedEpoch}`, capabilities,
     capabilitiesReady: !capabilityState.loading && !capabilityState.failed })
+  const [imageKeyMissing, setImageKeyMissing] = useState(false)
+  const [imageKeyRaise, setImageKeyRaise] = useState(0)
+  useEffect(() => {
+    let active = true
+    void window.weflowLite.media?.getImageStatus(request.accountId, false).then(
+      status => { if (active) setImageKeyMissing(!status.enabled) },
+      () => undefined
+    )
+    return () => { active = false }
+  }, [request.accountId, imageKeyRaise])
   const task = useExportTask(draft.taskId)
   const blocked = exportTasksBlocked(useExportTasks(request.accountId))
   const scopeIds = useMemo(() => draft.scope.map(item => item.id), [draft.scope])
@@ -66,7 +77,8 @@ export function ExportDialog({ request, onClose }: { request: ExportDialogReques
         <div className="export-dialog-options">
           <ExportFormatField draft={draft} />
           <ExportRangeField draft={draft} />
-          <ExportContentField draft={draft} capabilities={capabilities} typeCounts={typeCounts} />
+          <ExportContentField draft={draft} capabilities={capabilities} typeCounts={typeCounts}
+            imageKeyMissing={imageKeyMissing} onConfigureImageKey={() => setImageKeyRaise(value => value + 1)} />
           <ExportOutputField draft={draft} />
           <ExportMoreOptions draft={draft} />
         </div>
@@ -85,5 +97,8 @@ export function ExportDialog({ request, onClose }: { request: ExportDialogReques
         <button type="submit" className="export-primary" onClick={event => { event.preventDefault(); draft.start(counted, Boolean(task)) }} disabled={!draft.ready}><Download size={16} aria-hidden="true" />开始导出</button>
       </footer>
     </form>}
+    {imageKeyRaise > 0 && <ImageKeyDialog accountId={request.accountId} raise={imageKeyRaise}
+      onStateChange={state => { if (state.status) setImageKeyMissing(!state.status.enabled) }}
+      onClose={() => setImageKeyRaise(0)} />}
   </PortalWindow>
 }

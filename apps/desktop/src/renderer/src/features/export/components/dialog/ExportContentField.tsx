@@ -19,22 +19,29 @@ const MEDIA_ICONS: Record<ChatExportMediaKind, ReactNode> = {
 /**
  * 导出内容 with compact segmented message modes and inline attachment toggle chips.
  */
-export function ExportContentField({ draft, capabilities, typeCounts }: {
+export function ExportContentField({ draft, capabilities, typeCounts, imageKeyMissing = false, onConfigureImageKey }: {
   draft: ExportDraft; capabilities: ChatExportCapabilities | null; typeCounts: TypeCounts | null
+  imageKeyMissing?: boolean; onConfigureImageKey?(): void
 }) {
+  const imageSelected = !capabilities ? draft.includeMedia : draft.mediaKinds.includes('image') && (!draft.messageTypes || draft.messageTypes.includes('image'))
+  const imageKeyWarning = imageKeyMissing && imageSelected && <div className="export-image-key-warning" role="status">
+    <span>尚未配置图片密钥，微信 4 加密图片将无法导出。</span>
+    {onConfigureImageKey && <button type="button" className="export-content-link" onClick={onConfigureImageKey}>配置图片密钥</button>}
+  </div>
   if (!capabilities) return <fieldset className="export-dialog-field">
     <legend>附件</legend>
     <label className="export-dialog-check">
       <input type="checkbox" checked={draft.includeMedia} onChange={event => draft.setIncludeMedia(event.target.checked)} />
       <span>同时保存可用的图片、语音等附件</span>
     </label>
+    {imageKeyWarning}
     <MediaExportHint enabled={draft.includeMedia} />
   </fieldset>
   return <fieldset className="export-dialog-field">
     <legend>导出内容</legend>
     <div className="export-content">
       <MessageRow draft={draft} capabilities={capabilities} typeCounts={typeCounts} />
-      <AttachmentRow draft={draft} capabilities={capabilities} typeCounts={typeCounts} />
+      <AttachmentRow draft={draft} capabilities={capabilities} typeCounts={typeCounts} imageKeyWarning={imageKeyWarning} />
     </div>
   </fieldset>
 }
@@ -85,7 +92,9 @@ function MessageRow({ draft, capabilities, typeCounts }: { draft: ExportDraft; c
   </div>
 }
 
-function AttachmentRow({ draft, capabilities, typeCounts }: { draft: ExportDraft; capabilities: ChatExportCapabilities; typeCounts: TypeCounts | null }) {
+function AttachmentRow({ draft, capabilities, typeCounts, imageKeyWarning }: {
+  draft: ExportDraft; capabilities: ChatExportCapabilities; typeCounts: TypeCounts | null; imageKeyWarning?: ReactNode
+}) {
   const name = useId()
   const reachable = exportReachableMediaKinds(capabilities.mediaKinds, draft.messageTypes)
   const kinds = new Set(draft.mediaKinds)
@@ -110,6 +119,7 @@ function AttachmentRow({ draft, capabilities, typeCounts }: { draft: ExportDraft
           </label>
         })}
       </div> : <p className="export-content-empty">所选消息没有附件。</p>}
+      {imageKeyWarning}
       {capabilities.voiceTranscripts && voiceIncluded && <div className="export-content-inline">
         <label className="export-dialog-check">
           <input type="checkbox" checked={draft.voiceTranscripts} onChange={event => draft.setVoiceTranscripts(event.target.checked)} />

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronsUpDown, Plus, RefreshCw } from 'lucide-react'
+import { ChevronsUpDown, KeyRound, Plus, RefreshCw } from 'lucide-react'
 import { ChatAvatar } from '../components/workspace/ChatAvatar'
 import { usePresence } from '../components/ui/overlay/use-presence'
 import { Tooltip } from '../components/ui/tooltip/Tooltip'
 import { TruncatedText } from '../components/ui/tooltip/TruncatedText'
+import { ImageKeyDialog } from '../features/settings/components/ImageKeyDialog'
 import '../components/ui/overlay/overlay.css'
 import { useWorkspace } from './workspace-context'
 
@@ -17,6 +18,7 @@ export function AccountMenu() {
     switchingAccount, accountSelectionUnconfirmed, selectAccount, cacheAccountAvatar, onOpenOnboarding
   } = useWorkspace()
   const [open, setOpen] = useState(false)
+  const [imageKeyRaise, setImageKeyRaise] = useState(0)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -71,10 +73,15 @@ export function AccountMenu() {
         {accountSelectionUnconfirmed && !switchingAccount && <button type="button" role="menuitem" onClick={() => choose(() => void selectAccount())}>
           <RefreshCw size={16} /><span className="app-account-menu-copy">刷新账号状态</span>
         </button>}
+        <button type="button" role="menuitem" disabled={!activeAccountId || !hasRemoteAccount || switchingAccount}
+          onClick={() => choose(() => setImageKeyRaise(value => value + 1))}>
+          <KeyRound size={16} /><span className="app-account-menu-copy">图片密钥设置</span>
+        </button>
         <button type="button" role="menuitem" disabled={!onOpenOnboarding || switchingAccount} onClick={() => choose(() => onOpenOnboarding?.())}>
           <Plus size={16} /><span className="app-account-menu-copy">添加账号</span>
         </button>
       </div>, document.body)}
+      {imageKeyRaise > 0 && activeAccountId && <ImageKeyDialog accountId={activeAccountId} raise={imageKeyRaise} onClose={() => setImageKeyRaise(0)} />}
       <Tooltip content={status || activeAccount.name || '账号'} placement="bottom" describe={false} disabled={open}>
         <button ref={trigger} type="button" className="app-account-button" aria-haspopup="menu" aria-expanded={open}
           aria-label={['账号', activeAccount.name, status].filter(Boolean).join('：')} onClick={() => setOpen(value => !value)}>

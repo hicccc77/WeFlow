@@ -45,6 +45,11 @@ import {
 // an Engine that fails still exits and is reported at once.
 const ENGINE_STARTUP_TIMEOUT_MS = 180_000
 const LITE_STARTUP_BUDGET_MS = 120_000
+// Account open/discovery/key-import runs SQLCipher key derivation and busy-wait
+// inside data-host; give it a real budget so cold disks or WeChat WAL locks
+// never trigger a 5 s timeout and wedge EngineRequestQueue for 240 s.
+const ACCOUNT_OPERATION_TIMEOUT_MS = 60_000
+const APP_LOCK_STATUS_TIMEOUT_MS = 30_000
 const ENGINE_STOP_GRACE_MS = 1500
 const ENGINE_PROTECTION_DRAIN_MS = 75_000
 
@@ -232,7 +237,13 @@ export class EngineClient {
     if (startup.detailEnabled) childEnvironment[STARTUP_DETAIL_ENV] = '1'
     if (this.mediaCacheDirectory) childEnvironment.ALPHA_MEDIA_CACHE_ROOT = this.mediaCacheDirectory()
     this.mediaCacheRoot = childEnvironment.ALPHA_MEDIA_CACHE_ROOT ?? ''
-    try { await prepareRuntimeEnvironment(childEnvironment) }
+    try {
+      await prepareRuntimeEnvironment(childEnvironment, {
+        resourcesRoot: resources,
+        binRoot: this.pinnedRuntime?.binRoot,
+        isPackaged: app.isPackaged
+      })
+    }
     catch (error) {
       if (this.protectionFailureCode) return this.status
       return this.status = { state: 'unavailable', components: [], errorCode: runtimePreparationCode(error) }
@@ -402,7 +413,7 @@ export class EngineClient {
   async getApplicationLockStatus(deadline?: number): Promise<ApplicationLockStatus> {
     await this.start()
     const request = { requestId: this.nextRequestId++, getApplicationLockStatus: {} }
-    const frame = deadline === undefined ? await this.call(request) : await this.callReportExport(request, deadline)
+    const frame = deadline === undefined ? await this.call(request, APP_LOCK_STATUS_TIMEOUT_MS) : await this.callReportExport(request, deadline)
     if (frame.error) throw new Error(frame.error.code)
     if (!frame.getApplicationLockStatus?.status) throw new Error('APP_LOCK_STATUS_MISSING')
     return mapApplicationLockStatus(frame.getApplicationLockStatus.status)
@@ -538,7 +549,11 @@ export class EngineClient {
     xorKey: number,
     aesKey: Uint8Array
   ): Promise<ImageMediaStatus> {
-    const modeLabel = mode === ImageKeyConfigureMode.IMAGE_KEY_CONFIGURE_MODE_AUTO ? 'auto' : 'manual'
+    const modeLabel = mode === ImageKeyConfigureMode.IMAGE_KEY_CONFIGURE_MODE_AUTO
+      ? 'auto'
+      : mode === ImageKeyConfigureMode.IMAGE_KEY_CONFIGURE_MODE_MEMORY
+        ? 'memory'
+        : 'manual'
     const started = Date.now()
     this.imageKeyDiagnostics.record(`configure start mode=${modeLabel} account=${accountId.trim()}`)
     await this.start()
@@ -578,7 +593,7 @@ export class EngineClient {
     const response = await this.call({
       requestId: this.nextRequestId++,
       listAccounts: {}
-    })
+    }, ACCOUNT_OPERATION_TIMEOUT_MS)
     if (response.error) throw new Error(response.error.code)
     return (response.listAccounts?.accounts ?? []).map(mapAccount)
   }
@@ -590,7 +605,7 @@ export class EngineClient {
     const response = await this.call({
       requestId: this.nextRequestId++,
       discoverAccounts: { sourceLocation: trimmed }
-    })
+    }, ACCOUNT_OPERATION_TIMEOUT_MS)
     if (response.error) throw new Error(response.error.code)
     return (response.discoverAccounts?.accounts ?? []).map(mapAccount)
   }
@@ -618,7 +633,7 @@ export class EngineClient {
       const response = await this.call({
         requestId: this.nextRequestId++,
         importDatabaseKey: { accountId: trimmedAccount, databaseKey: key }
-      })
+      }, ACCOUNT_OPERATION_TIMEOUT_MS)
       if (response.error) throw new Error(response.error.code)
       if (!response.importDatabaseKey?.account) throw new Error('ACCOUNT_RESPONSE_MISSING')
       return mapAccount(response.importDatabaseKey.account)
@@ -684,7 +699,7 @@ export class EngineClient {
     const response = await this.call({
       requestId: this.nextRequestId++,
       selectAccount: { accountId: trimmed }
-    })
+    }, ACCOUNT_OPERATION_TIMEOUT_MS)
     if (response.error) throw new Error(response.error.code)
     if (!response.selectAccount?.account) throw new Error('ACCOUNT_RESPONSE_MISSING')
     return mapAccount(response.selectAccount.account)

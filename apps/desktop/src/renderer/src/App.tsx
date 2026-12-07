@@ -24,7 +24,7 @@ export function App() {
     queryFn: () => window.weflowLite.system.getBackendStatus(),
     // Poll quickly only while the Engine is still coming up; a ready backend
     // needs a slow liveness check, not a refetch every few seconds.
-    refetchInterval: 30_000
+    refetchInterval: query => query.state.data?.state === 'ready' ? 60_000 : 5_000
   })
   const applicationLock = useQuery({
     queryKey: ['application-lock-status'],

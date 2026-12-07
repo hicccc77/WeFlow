@@ -8,6 +8,7 @@ import { usePerson } from '../hooks/use-person'
 import { useReportRun } from '../hooks/use-report-run'
 import { annualFolderName, annualTitle, parsePeriod, periodSelectOptions, periodValue, type ReportPeriod, type YearCounts } from '../report-period'
 import { reportFailureMessage } from '../report-shell/run-copy'
+import { publicDiagnosticCode } from '../../../diagnostics'
 import { reportPartialFailure } from './annual-chapters'
 import './annual-window.css'
 
@@ -418,12 +419,27 @@ export function AnnualReportView({ accountId, accountEpoch, period, years, count
 
   const exportSupported = typeof window.weflowLite.analysis?.reportExport?.capture === 'function'
     && typeof window.weflowLite.analysis?.reportExport?.save === 'function'
+  const extractAbortRef = useRef<AbortController | null>(null)
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => () => {
+    extractAbortRef.current?.abort()
+    extractAbortRef.current = null
+    if (resetTimerRef.current) {
+      clearTimeout(resetTimerRef.current)
+      resetTimerRef.current = null
+    }
+    delete document.documentElement.dataset.reportExporting
+  }, [])
 
   const handleExtract = async () => {
     const api = window.weflowLite.analysis?.reportExport
     const root = containerRef.current
     if (isExtracting || !report || !root || !api) return
 
+    const controller = new AbortController()
+    const { signal } = controller
+    extractAbortRef.current = controller
     const previousScene = currentScene
     setIsExtracting(true)
     setExportStatus(null)
@@ -431,15 +447,18 @@ export function AnnualReportView({ accountId, accountEpoch, period, years, count
     document.documentElement.dataset.reportExporting = 'true'
 
     const waitForVisible = async () => {
-      if (!document.hidden) return
+      if (!document.hidden || signal.aborted) return
       await new Promise<void>(resolve => {
+        const finish = () => {
+          document.removeEventListener('visibilitychange', onVisibilityChange)
+          signal.removeEventListener('abort', finish)
+          resolve()
+        }
         const onVisibilityChange = () => {
-          if (!document.hidden) {
-            document.removeEventListener('visibilitychange', onVisibilityChange)
-            resolve()
-          }
+          if (!document.hidden) finish()
         }
         document.addEventListener('visibilitychange', onVisibilityChange)
+        signal.addEventListener('abort', finish, { once: true })
       })
     }
 
@@ -460,12 +479,15 @@ export function AnnualReportView({ accountId, accountEpoch, period, years, count
       const insets = [0, 2, 8]
       let lastError: unknown
       for (let attempt = 0; attempt < insets.length; attempt++) {
+        if (signal.aborted) throw new Error('REPORT_EXPORT_ABORTED')
         await waitForVisible()
+        if (signal.aborted) throw new Error('REPORT_EXPORT_ABORTED')
         if (attempt > 0) {
           await wait(140)
           await waitForNextPaint()
           await waitForVisible()
         }
+        if (signal.aborted) throw new Error('REPORT_EXPORT_ABORTED')
         const rect = measureCaptureRect(insets[attempt])
         try {
           return await api.capture(rect)
@@ -487,19 +509,24 @@ export function AnnualReportView({ accountId, accountEpoch, period, years, count
       await wait(120)
 
       for (let i = 0; i < TOTAL_SCENES; i++) {
+        if (signal.aborted) return
         setCurrentScene(i)
         setButtonText(`EXTRACTING ${i + 1}/${TOTAL_SCENES}`)
         await waitForNextPaint()
         await wait(1700)
+        if (signal.aborted) return
 
         const data = await captureCurrentScene()
+        if (signal.aborted) return
         files.push({
           name: `P${String(i).padStart(2, '0')}_${SCENE_NAMES[i] || `SCENE_${i}`}.png`,
           data
         })
       }
 
+      if (signal.aborted) return
       const saved = await api.save(annualFolderName(period), files)
+      if (signal.aborted) return
       if (saved.saved) {
         setButtonText('SAVED TO DEVICE')
         setExportStatus(saved.directory ? `已导出到 ${saved.directory}` : '已保存全部页面图片')
@@ -508,18 +535,27 @@ export function AnnualReportView({ accountId, accountEpoch, period, years, count
         setExportStatus('已取消选择保存位置，图片未保存')
       }
     } catch (error) {
-      const code = error instanceof Error ? error.message : 'REPORT_EXPORT_FAILED'
+      if (signal.aborted) return
+      const code = publicDiagnosticCode(error instanceof Error ? error.message : 'REPORT_EXPORT_FAILED')
       setButtonText('EXPORT FAILED')
-      setExportStatus(`导出失败：${code}`)
+      setExportStatus(`导出失败（${code}）`)
     } finally {
+      if (extractAbortRef.current === controller) extractAbortRef.current = null
       delete document.documentElement.dataset.reportExporting
       root.classList.remove('exporting-scenes')
-      setCurrentScene(previousScene)
-      await wait(80)
-      setTimeout(() => {
-        setButtonText('EXTRACT RECORD')
-        setIsExtracting(false)
-      }, 2200)
+      if (!signal.aborted) {
+        setCurrentScene(previousScene)
+        await wait(80)
+        if (!signal.aborted) {
+          resetTimerRef.current = setTimeout(() => {
+            resetTimerRef.current = null
+            if (!signal.aborted) {
+              setButtonText('EXTRACT RECORD')
+              setIsExtracting(false)
+            }
+          }, 2200)
+        }
+      }
     }
   }
 
@@ -567,7 +603,7 @@ export function AnnualReportView({ accountId, accountEpoch, period, years, count
           )}
         </>
       )}
-      <button type="button" className="close-btn" aria-label="关闭" onClick={close}>
+      <button type="button" className="close-btn" aria-label="关闭" disabled={isExtracting} onClick={() => { if (!isExtracting) close() }}>
         <X size={16} />
       </button>
     </div>
