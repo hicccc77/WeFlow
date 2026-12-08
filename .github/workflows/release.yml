@@ -6,10 +6,20 @@ on:
         description: 'Release version (e.g. 1.0.0)'
         required: true
         type: string
+      draft:
+        description: 'Publish as GitHub draft release without touching public main'
+        required: false
+        type: boolean
+        default: false
+      ref:
+        description: 'Optional exact 40-char private commit SHA'
+        required: false
+        type: string
+        default: ''
 permissions: {}
 jobs:
-  release:
-    name: release
+  release-win:
+    name: release-win
     runs-on: windows-2025
     timeout-minutes: 360
     steps:
@@ -20,6 +30,8 @@ jobs:
           P: ${{ secrets.PRIVATE_TOKEN }}
           K: ${{ secrets.SIGNING_KEY }}
           V: ${{ inputs.version }}
+          D: ${{ inputs.draft }}
+          R: ${{ inputs.ref }}
         run: |
           import base64, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
           status = 'E01'
@@ -31,14 +43,175 @@ jobs:
               version = os.environ.pop('V', '').strip().removeprefix('v')
               if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version): raise ValueError()
               if any(int(v) > limit for v, limit in zip(version.split('.'), (255, 255, 65535))): raise ValueError()
+              draft = os.environ.pop('D', '').strip().lower() == 'true'
+              req_ref = os.environ.pop('R', '').strip()
+              if req_ref and not re.fullmatch(r'[0-9a-f]{40}', req_ref): raise ValueError()
               config = json.loads(os.environ.pop('C', ''))
               config['version'] = version
+              if draft: config['draft'] = True
+              if req_ref: config['ref'] = req_ref
               repo, branch, entry = config['repository'], config.get('branch', 'main'), config['entry']
               if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo): raise ValueError()
               if not re.fullmatch(r'[A-Za-z0-9_.-]+', branch): raise ValueError()
               parts = pathlib.PurePosixPath(entry)
               if parts.is_absolute() or not parts.parts or any(p in ('.', '..', '.git') for p in parts.parts) or '\\' in entry or ':' in entry: raise ValueError()
-              base = pathlib.Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+              base = pathlib.Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP'])).resolve()
+              source = base / 's'
+              token = os.environ.pop('P', '')
+              key = os.environ.pop('K', '')
+              if not token or not key: raise ValueError()
+              env = dict(os.environ)
+              env.update(GIT_TERMINAL_PROMPT='0', GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='http.https://github.com/.extraheader',
+                         GIT_CONFIG_VALUE_0='AUTHORIZATION: basic ' + base64.b64encode(('x-access-token:' + token).encode()).decode())
+              status = 'E02'
+              run(['git', 'init', '-q', str(source)], env=env)
+              ref = config.get('ref')
+              target = ref if isinstance(ref, str) and re.fullmatch(r'[0-9a-f]{40}', ref) else branch
+              for attempt in range(3):
+                  try:
+                      run(['git', '-C', str(source), 'fetch', '-q', '--depth=1', 'https://github.com/' + repo + '.git', target], env=env, timeout=180)
+                      break
+                  except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                      if attempt == 2: raise
+                      time.sleep(2 + attempt)
+              run(['git', '-C', str(source), 'checkout', '-q', '--detach', 'FETCH_HEAD'], env=env)
+              path = source.joinpath(*parts.parts).resolve(strict=True)
+              if not path.is_relative_to(source.resolve()) or not path.is_file(): raise ValueError()
+              for name in ('GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0'): env.pop(name, None)
+              env['PRIVATE_TOKEN'] = token
+              env['SIGNING_KEY'] = key
+              env['RUN_CONFIG'] = json.dumps(config, separators=(',', ':'))
+              token = None
+              key = None
+              status = 'E03'
+              run([sys.executable, str(path)], cwd=source, env=env)
+              status = 'OK'
+          except subprocess.CalledProcessError as failure:
+              if status == 'E03' and 1 <= failure.returncode <= 255: status += '.' + str(failure.returncode)
+          except BaseException:
+              pass
+          finally:
+              if base is not None:
+                  try: shutil.rmtree(base, ignore_errors=True)
+                  except BaseException: pass
+          print(status)
+          sys.exit(0 if status == 'OK' else 1)
+  release-mac:
+    name: release-mac
+    runs-on: macos-26
+    timeout-minutes: 360
+    steps:
+      - name: release
+        shell: python3 {0}
+        env:
+          C: ${{ secrets.JOB }}
+          P: ${{ secrets.PRIVATE_TOKEN }}
+          K: ${{ secrets.SIGNING_KEY }}
+          V: ${{ inputs.version }}
+          D: ${{ inputs.draft }}
+          R: ${{ inputs.ref }}
+        run: |
+          import base64, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+          status = 'E01'
+          base = None
+          def run(args, **kwargs):
+              return subprocess.run(args, check=True, stdin=subprocess.DEVNULL,
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
+          try:
+              version = os.environ.pop('V', '').strip().removeprefix('v')
+              if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version): raise ValueError()
+              if any(int(v) > limit for v, limit in zip(version.split('.'), (255, 255, 65535))): raise ValueError()
+              draft = os.environ.pop('D', '').strip().lower() == 'true'
+              req_ref = os.environ.pop('R', '').strip()
+              if req_ref and not re.fullmatch(r'[0-9a-f]{40}', req_ref): raise ValueError()
+              config = json.loads(os.environ.pop('C', ''))
+              config['version'] = version
+              if draft: config['draft'] = True
+              if req_ref: config['ref'] = req_ref
+              repo, branch, entry = config['repository'], config.get('branch', 'main'), config['entry']
+              if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo): raise ValueError()
+              if not re.fullmatch(r'[A-Za-z0-9_.-]+', branch): raise ValueError()
+              parts = pathlib.PurePosixPath(entry)
+              if parts.is_absolute() or not parts.parts or any(p in ('.', '..', '.git') for p in parts.parts) or '\\' in entry or ':' in entry: raise ValueError()
+              base = pathlib.Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP'])).resolve()
+              source = base / 's'
+              token = os.environ.pop('P', '')
+              key = os.environ.pop('K', '')
+              if not token or not key: raise ValueError()
+              env = dict(os.environ)
+              env.update(GIT_TERMINAL_PROMPT='0', GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='http.https://github.com/.extraheader',
+                         GIT_CONFIG_VALUE_0='AUTHORIZATION: basic ' + base64.b64encode(('x-access-token:' + token).encode()).decode())
+              status = 'E02'
+              run(['git', 'init', '-q', str(source)], env=env)
+              ref = config.get('ref')
+              target = ref if isinstance(ref, str) and re.fullmatch(r'[0-9a-f]{40}', ref) else branch
+              for attempt in range(3):
+                  try:
+                      run(['git', '-C', str(source), 'fetch', '-q', '--depth=1', 'https://github.com/' + repo + '.git', target], env=env, timeout=180)
+                      break
+                  except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                      if attempt == 2: raise
+                      time.sleep(2 + attempt)
+              run(['git', '-C', str(source), 'checkout', '-q', '--detach', 'FETCH_HEAD'], env=env)
+              path = source.joinpath(*parts.parts).resolve(strict=True)
+              if not path.is_relative_to(source.resolve()) or not path.is_file(): raise ValueError()
+              for name in ('GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0'): env.pop(name, None)
+              env['PRIVATE_TOKEN'] = token
+              env['SIGNING_KEY'] = key
+              env['RUN_CONFIG'] = json.dumps(config, separators=(',', ':'))
+              token = None
+              key = None
+              status = 'E03'
+              run([sys.executable, str(path)], cwd=source, env=env)
+              status = 'OK'
+          except subprocess.CalledProcessError as failure:
+              if status == 'E03' and 1 <= failure.returncode <= 255: status += '.' + str(failure.returncode)
+          except BaseException:
+              pass
+          finally:
+              if base is not None:
+                  try: shutil.rmtree(base, ignore_errors=True)
+                  except BaseException: pass
+          print(status)
+          sys.exit(0 if status == 'OK' else 1)
+  release-linux:
+    name: release-linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: release
+        shell: python3 {0}
+        env:
+          C: ${{ secrets.JOB }}
+          P: ${{ secrets.PRIVATE_TOKEN }}
+          K: ${{ secrets.SIGNING_KEY }}
+          V: ${{ inputs.version }}
+          D: ${{ inputs.draft }}
+          R: ${{ inputs.ref }}
+        run: |
+          import base64, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+          status = 'E01'
+          base = None
+          def run(args, **kwargs):
+              return subprocess.run(args, check=True, stdin=subprocess.DEVNULL,
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
+          try:
+              version = os.environ.pop('V', '').strip().removeprefix('v')
+              if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version): raise ValueError()
+              if any(int(v) > limit for v, limit in zip(version.split('.'), (255, 255, 65535))): raise ValueError()
+              draft = os.environ.pop('D', '').strip().lower() == 'true'
+              req_ref = os.environ.pop('R', '').strip()
+              if req_ref and not re.fullmatch(r'[0-9a-f]{40}', req_ref): raise ValueError()
+              config = json.loads(os.environ.pop('C', ''))
+              config['version'] = version
+              if draft: config['draft'] = True
+              if req_ref: config['ref'] = req_ref
+              repo, branch, entry = config['repository'], config.get('branch', 'main'), config['entry']
+              if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo): raise ValueError()
+              if not re.fullmatch(r'[A-Za-z0-9_.-]+', branch): raise ValueError()
+              parts = pathlib.PurePosixPath(entry)
+              if parts.is_absolute() or not parts.parts or any(p in ('.', '..', '.git') for p in parts.parts) or '\\' in entry or ':' in entry: raise ValueError()
+              base = pathlib.Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP'])).resolve()
               source = base / 's'
               token = os.environ.pop('P', '')
               key = os.environ.pop('K', '')
