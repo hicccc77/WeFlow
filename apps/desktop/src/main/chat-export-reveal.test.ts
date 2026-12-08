@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -7,7 +7,7 @@ import { revealChatExportDirectory } from './chat-export-reveal.ts'
 
 const run = '11111111-1111-4111-8111-111111111111'
 async function fixture(work: (root: string) => Promise<void>) {
-  const root = await mkdtemp(join(tmpdir(), 'alpha-export-reveal-test-'))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'alpha-export-reveal-test-')))
   try { await work(root) } finally { await rm(root, { recursive: true, force: true }) }
 }
 

@@ -44,14 +44,25 @@ function checkRuntimeReleaseBinary(executable) {
   }
 }
 
+function packageCommandForHost() {
+  if (process.platform === 'win32' && process.arch === 'x64') {
+    return { script: 'package:windows', executable: 'weflow-lite-runtime-release.exe' }
+  }
+  if (process.platform === 'darwin' && process.arch === 'arm64') {
+    return { script: 'package:macos', executable: 'weflow-lite-runtime-release' }
+  }
+  if (process.platform === 'linux' && process.arch === 'x64') {
+    return { script: 'package:linux', executable: 'weflow-lite-runtime-release' }
+  }
+  throw new Error('The Lite resource build supports Windows x64, macOS ARM64, and Linux x64')
+}
+
+const hostConfig = packageCommandForHost()
 const root = fileURLToPath(new URL('../', import.meta.url))
 const desktop = fileURLToPath(new URL('../apps/desktop/', import.meta.url))
 const resources = join(desktop, 'resources', 'runtime', 'runtime-payload')
-const verifierExecutable = join(resources, 'weflow-lite-runtime-release.exe')
+const verifierExecutable = join(resources, hostConfig.executable)
 const mode = process.argv[2]
-if (process.platform !== 'win32' || process.arch !== 'x64') {
-  throw new Error('The current Lite resource build supports Windows x64')
-}
 if (process.argv.length !== 3 || !['dev', 'package'].includes(mode)) throw new Error('Expected dev or package')
 try {
   checkRuntimeReleaseBinary(verifierExecutable)
@@ -74,7 +85,7 @@ const taskEnv = {
 }
 const npm = process.env.npm_execpath
 if (!npm) throw new Error('Start the shell through npm run dev or npm run package')
-const shellCommand = mode === 'dev' ? 'dev' : 'package:windows'
+const shellCommand = mode === 'dev' ? 'dev' : hostConfig.script
 let failure = null
 try {
   let code = 1

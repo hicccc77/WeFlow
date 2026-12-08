@@ -211,7 +211,14 @@ export class EngineClient {
     const inherited = this.pinnedRuntime?.environment ?? Object.fromEntries(
       Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('ALPHA_'))
     )
-    const nativeHost = this.pinnedRuntime ? resolve(this.pinnedRuntime.binRoot, 'alpha-data-host.exe') : ''
+    const exeExt = process.platform === 'win32' ? '.exe' : ''
+    const libName = (base: string) =>
+      process.platform === 'win32'
+        ? `${base}.dll`
+        : process.platform === 'darwin'
+          ? `lib${base}.dylib`
+          : `lib${base}.so`
+    const nativeHost = this.pinnedRuntime ? resolve(this.pinnedRuntime.binRoot, `alpha-data-host${exeExt}`) : ''
     const childEnvironment = runtimeEnvironment(
       workspace,
       nativeHost,
@@ -221,16 +228,20 @@ export class EngineClient {
     if (this.pinnedRuntime) {
       const bin = this.pinnedRuntime.binRoot
       Object.assign(childEnvironment, {
-        ALPHA_NATIVE_LIBRARY_PATH: resolve(bin, 'alpha_native.dll'),
-        ALPHA_WCDB_LIBRARY_PATH: resolve(bin, 'alpha_sqlcipher_readonly.dll'),
-        ALPHA_XKEY_HELPER_PATH: resolve(bin, 'alpha_xkey_helper.exe'),
-        ALPHA_XKEY_LEGACY_LIBRARY_PATH: resolve(bin, 'alpha_xkey.dll'),
-        ALPHA_FFMPEG_PATH: resolve(bin, 'ffmpeg.exe'),
-        ALPHA_NATIVE_VAULT_KEY_PROVIDER: 'dpapi',
+        ALPHA_NATIVE_LIBRARY_PATH: resolve(bin, libName('alpha_native')),
+        ALPHA_WCDB_LIBRARY_PATH: resolve(bin, libName('alpha_sqlcipher_readonly')),
+        ALPHA_XKEY_HELPER_PATH: resolve(bin, `alpha_xkey_helper${exeExt}`),
+        ALPHA_NATIVE_VAULT_KEY_PROVIDER: process.platform === 'win32' ? 'dpapi' : 'file',
         ALPHA_WORKER_SUPERVISOR: '0',
-        ALPHA_FUNCTION_DIAGNOSTICS: '1'
+        ALPHA_FUNCTION_DIAGNOSTICS: '1',
+        ...(process.platform === 'win32'
+          ? {
+              ALPHA_XKEY_LEGACY_LIBRARY_PATH: resolve(bin, 'alpha_xkey.dll'),
+              ALPHA_FFMPEG_PATH: resolve(bin, 'ffmpeg.exe')
+            }
+          : {})
       })
-      const executable = resolve(bin, 'alpha-engine.exe')
+      const executable = resolve(bin, `alpha-engine${exeExt}`)
       const startupError = runtimeStartupError(executable, childEnvironment)
       if (startupError) return this.status = { state: 'unavailable', components: [], errorCode: startupError }
     }

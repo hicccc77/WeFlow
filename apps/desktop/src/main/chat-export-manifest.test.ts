@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtemp, writeFile, rm, link, truncate } from 'node:fs/promises'
+import { mkdtemp, writeFile, realpath, rm, link, truncate } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ChatExportReceipts } from './chat-export-files.ts'
@@ -20,7 +20,7 @@ test('published media batches keep content filenames while staging and traversal
   }
 })
 async function fixture(run: (file: string, receipts: ChatExportReceipts) => Promise<void>) {
-  const root = await mkdtemp(join(tmpdir(), 'alpha-manifest-'))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'alpha-manifest-')))
   const file = join(root, 'media-manifest.json')
   try { await writeFile(file, manifest([oldItem])); await run(file, new ChatExportReceipts()) }
   finally { await rm(root, { recursive: true, force: true }) }

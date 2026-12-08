@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { isLiteRuntimeFileFailure, LITE_RUNTIME_FILE_ACCESS_BLOCKED, LITE_RUNTIME_FILE_MISSING } from '../../../../contracts/security/lite-startup.ts'
 import { diagnosticNumber, registeredDiagnosticCode } from '../shared/diagnostic-code.ts'
 
-export const LITE_NATIVE_LAUNCHER = 'weflow-lite-launch.exe'
+export const LITE_NATIVE_LAUNCHER = process.platform === 'win32' ? 'weflow-lite-launch.exe' : 'weflow-lite-launch'
 export const LITE_RUNTIME_STARTUP_TIMEOUT = 'LITE_RUNTIME_STARTUP_TIMEOUT'
 
 const runtimeFailureIds = new Set([

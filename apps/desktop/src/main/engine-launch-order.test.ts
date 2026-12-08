@@ -119,7 +119,8 @@ test('the Engine launches zero-arg runtime supervisor, waits for ACK before Hell
     }
   }
   try {
-    for (const leaf of ['alpha-engine.exe', 'alpha-data-host.exe', `alpha-security-host${process.platform === 'win32' ? '.exe' : ''}`]) {
+    const exeExt = process.platform === 'win32' ? '.exe' : ''
+    for (const leaf of [`alpha-engine${exeExt}`, `alpha-data-host${exeExt}`, `alpha-security-host${exeExt}`]) {
       writeFileSync(join(root, leaf), 'synthetic')
     }
     const { EngineClient } = await import('./engine-client.ts')

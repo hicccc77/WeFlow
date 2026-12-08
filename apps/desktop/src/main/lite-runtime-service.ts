@@ -41,8 +41,14 @@ type SpawnDirectRuntime = (
 const watchDiagnostic = (event: { outcome: string; stage: string; code: string }) =>
   JSON.stringify({ schema: 'alpha.diagnostic.v1', module: 'runtime', operation: 'watch', ...event })
 const watchReady = watchDiagnostic({ outcome: 'ready', stage: 'startup', code: 'LITE_RUNTIME_WATCH_READY' })
-const runtimeExecutableName = 'weflow-lite-runtime-release.exe'
+const runtimeExecutableName = process.platform === 'win32' ? 'weflow-lite-runtime-release.exe' : 'weflow-lite-runtime-release'
 const rejectedCode = 'LITE_RUNTIME_COMPONENT_REJECTED'
+
+function isSupportedLiteHost(): boolean {
+  return (process.platform === 'win32' && process.arch === 'x64') ||
+    (process.platform === 'darwin' && process.arch === 'arm64') ||
+    (process.platform === 'linux' && process.arch === 'x64')
+}
 
 function runtimeFailure(error?: unknown): Error {
   const code = error instanceof Error ? error.message : undefined
@@ -67,7 +73,7 @@ export async function withRuntimeReleaseExecutable<T>(
 ): Promise<Awaited<T>> {
   let executable: string
   try {
-    if (process.platform !== 'win32' || process.arch !== 'x64' || !isAbsolute(resources)) {
+    if (!isSupportedLiteHost() || !isAbsolute(resources)) {
       throw Error(rejectedCode)
     }
     executable = join(resources, 'runtime-payload', runtimeExecutableName)

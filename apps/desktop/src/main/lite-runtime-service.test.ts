@@ -32,7 +32,7 @@ function serviceFixture(t: TestContext) {
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const resources = join(root, 'resources')
   const payload = join(resources, 'runtime-payload')
-  const executable = join(payload, 'weflow-lite-runtime-release.exe')
+  const executable = join(payload, process.platform === 'win32' ? 'weflow-lite-runtime-release.exe' : 'weflow-lite-runtime-release')
   const profile = join(root, 'profile')
   mkdirSync(payload, { recursive: true })
   mkdirSync(profile, { recursive: true })
@@ -73,7 +73,10 @@ function runtimeFixture() {
 const runtimeFailures = (failures: string[]) => ({ failed: (code: string) => { failures.push(code) }, exited() {} })
 
 test('withRuntimeReleaseExecutable validates layout and surfaces missing executable errors', async t => {
-  if (process.platform !== 'win32' || process.arch !== 'x64') return
+  const supported = (process.platform === 'win32' && process.arch === 'x64') ||
+    (process.platform === 'darwin' && process.arch === 'arm64') ||
+    (process.platform === 'linux' && process.arch === 'x64')
+  if (!supported) return
   const candidate = serviceFixture(t)
   const seen = await withRuntimeReleaseExecutable(candidate.resources, undefined, image => image)
   assert.equal(seen, candidate.executable)

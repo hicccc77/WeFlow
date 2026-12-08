@@ -9,7 +9,7 @@ import type { AccountDiscoveryContext } from './account-discovery.ts'
 import { superFastHash } from './wechat-login-avatar.ts'
 
 async function fixture(run: (root: string, context: AccountDiscoveryContext) => Promise<void>): Promise<void> {
-  const root = await fs.mkdtemp(join(tmpdir(), 'alpha-account-discovery-'))
+  const root = await fs.realpath(await fs.mkdtemp(join(tmpdir(), 'alpha-account-discovery-')))
   const context = { platform: process.platform, home: join(root, 'home'), documents: join(root, 'documents'), appData: join(root, 'app-data') }
   try {
     await Promise.all([context.home, context.documents, context.appData].map((path) => fs.mkdir(path)))
