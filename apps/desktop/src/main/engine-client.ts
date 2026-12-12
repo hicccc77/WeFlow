@@ -23,7 +23,7 @@ import { conversationPageRequest, conversationPageResponse } from './conversatio
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { isAbsolute, resolve } from 'node:path'
-import { app } from 'electron'
+import { app } from '../../../../runtime.ts'
 import { prepareRuntimeEnvironment, runtimeEnvironment } from './runtime-config'
 import { engineExitCode, engineExitDiagnostic, engineSpawnFailureCode, engineStartupStderr, LITE_NATIVE_LAUNCHER, LITE_RUNTIME_STARTUP_TIMEOUT, packagedHostEnvironment, recoverableRuntimeSetup, runtimeFileFailureCode, runtimePreparationCode, runtimeStartupError } from './runtime-startup'
 import { observeStartupAttempt, STARTUP_DETAIL_ENV, type StartupObservation } from './startup-diagnostics'
@@ -168,8 +168,8 @@ export class EngineClient {
   }
 
   private async startOnce(signal: AbortSignal, startup: StartupObservation): Promise<BackendStatus> {
-    const workspace = this.pinnedRuntime?.workspaceRoot ?? resolve(app.getAppPath(), '../..')
-    const resources = app.isPackaged ? process.resourcesPath : resolve(app.getAppPath(), 'resources', 'runtime')
+    const workspace = this.pinnedRuntime?.workspaceRoot ?? app.workspace
+    const resources = app.resources
     const runtimeController = this.pinnedRuntime ? undefined : (this.runtimeObserver = new AbortController())
     const runtimeSignal = runtimeController ? AbortSignal.any([signal, runtimeController.signal]) : signal
     let ready = false

@@ -11,3 +11,4 @@ apps/desktop/electron.vite.config.*.mjs
 __pycache__/
 .DS_Store
 Thumbs.db
+/server.mjs
