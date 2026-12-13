@@ -32,7 +32,9 @@ export function toConversationFixture(conversation: WeFlowLiteConversation): Con
     officialAccountKind: conversation.officialAccountKind,
     time: conversationTime(conversation.lastActivityUnixMs),
     lastActivityUnixMs: conversation.lastActivityUnixMs,
-    kind: conversation.kind === 2 ? 'group' : conversation.kind === 3 ? 'official' : 'direct'
+    kind: conversation.kind === 2 ? 'group' : conversation.kind === 3 ? 'official' : 'direct',
+    remark: conversation.remark,
+    nickname: conversation.nickname
   }
 }
 

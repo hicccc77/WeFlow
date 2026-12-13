@@ -42,6 +42,14 @@ test('session ordering stays lossless and unknown state differs from false', () 
   assert.equal(official.items[0].officialAccountKind, 'service')
   assert.equal(Object.hasOwn(official.items[1], 'officialAccountKind'), false)
   assert.equal(Object.hasOwn(official.items[2], 'officialAccountKind'), false)
+  const named = conversationPageResponse({ items: [
+    { ...item, id: 'wxid_friend', displayName: '备注甲', remark: '备注甲', nickname: '原昵称甲' },
+    { ...item, id: 'wxid_bare', displayName: 'wxid_bare', remark: '', nickname: '' }
+  ], nextCursor: new Uint8Array() }, 'a', new Uint8Array(), 100)
+  assert.equal(named.items[0].remark, '备注甲')
+  assert.equal(named.items[0].nickname, '原昵称甲')
+  assert.equal(Object.hasOwn(named.items[1], 'remark'), false)
+  assert.equal(Object.hasOwn(named.items[1], 'nickname'), false)
 })
 test('foreign accounts, stalled cursors, oversize and missing pages are errors, not empty success', () => {
   assert.throws(() => conversationPageResponse(undefined, 'a', new Uint8Array(), 100), /MISSING/)

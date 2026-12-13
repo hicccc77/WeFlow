@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { ChatExportStats } from '../../../../../shared/chat-export-v2'
 import { useWorkspace } from '../../../app/workspace-context'
+import { conversationDisplayName, useReportNamePreference } from '../../annual/annual-preferences'
 import { sortExportRows, type ExportSessionRow, type ExportSort } from '../export-center-model'
 
 const EMPTY_STATS: ReadonlyMap<string, ChatExportStats> = new Map()
@@ -19,9 +20,19 @@ export function useSortedExportRows(rows: readonly ExportSessionRow[], sort: Exp
  */
 export function useExportConversations() {
   const { activeAccountId, accountEpoch, remoteConversations, conversationQuery, conversationContinuation, conversationPresentationPage } = useWorkspace()
+  const namePreference = useReportNamePreference()
   const conversations = useMemo<ExportSessionRow[]>(() => remoteConversations
     .filter(item => item.accountId === activeAccountId)
-    .map(item => ({ id: item.id, name: item.name, kind: item.kind, preview: item.preview, avatarUri: item.avatarUri, lastActivityUnixMs: item.lastActivityUnixMs })), [activeAccountId, remoteConversations])
+    .map(item => ({
+      id: item.id,
+      name: conversationDisplayName(namePreference, item),
+      kind: item.kind,
+      preview: item.preview,
+      avatarUri: item.avatarUri,
+      lastActivityUnixMs: item.lastActivityUnixMs,
+      remark: item.remark,
+      nickname: item.nickname
+    })), [activeAccountId, namePreference, remoteConversations])
   const error = conversationContinuation.error ?? (conversationQuery.isError ? '会话读取失败，请重新读取。' : '')
   return {
     accountEpoch,

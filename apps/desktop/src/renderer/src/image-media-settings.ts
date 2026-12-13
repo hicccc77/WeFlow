@@ -31,7 +31,11 @@ const safeCodes = new Set([
   // undiagnosable; the log file (image-key.log) carries the same codes.
   'IMAGE_KEY_PROVIDER_NOT_CONFIGURED', 'IMAGE_KEY_PROVIDER_AUTH_FAILED', 'IMAGE_KEY_HELPER_FAILED',
   'IMAGE_KEY_HELPER_OUTPUT_INVALID', 'IMAGE_KEY_HELPER_START_FAILED', 'IMAGE_KEY_HELPER_PATH_INVALID',
-  'KEY_HELPER_START_FAILED', 'KEY_HELPER_PATH_INVALID', 'KEY_HELPER_OUTPUT_INVALID', 'KEY_RUNTIME_POLICY_REJECTED',
+  'KEY_HELPER_START_FAILED', 'KEY_HELPER_PATH_INVALID', 'KEY_HELPER_OUTPUT_INVALID', 'KEY_HELPER_FAILED',
+  'KEY_HELPER_INPUT_FAILED', 'KEY_HELPER_WAIT_FAILED', 'KEY_HELPER_OUTPUT_TOO_LARGE',
+  'KEY_PROVIDER_AUTH_FAILED', 'KEY_VAULT_SEAL_FAILED', 'KEY_VAULT_PIPE_FAILED', 'KEY_VAULT_TICKET_REJECTED',
+  'KEY_INGEST_EXPIRED', 'NATIVE_INGEST_TICKET_UNAVAILABLE', 'KEY_WORKER_EXITED', 'KEY_RUNTIME_POLICY_REJECTED',
+  'ENGINE_STOPPED', 'ENGINE_START_FAILED', 'IMAGE_MEDIA_STATUS_MISSING',
   'IMAGE_KEY_DAT_VERIFICATION_FAILED', 'IMAGE_KEY_REQUEST_INVALID', 'IMAGE_KEY_INGEST_TICKET_INVALID',
   'IMAGE_KEY_RESPONSE_INVALID', 'IMAGE_KEY_AUTO_PLATFORM_UNSUPPORTED',
   'IMAGE_KEY_PROCESS_NOT_FOUND', 'IMAGE_KEY_MEMORY_SCAN_FAILED', 'IMAGE_KEY_MEMORY_SCAN_UNAVAILABLE'
@@ -59,9 +63,12 @@ export function imageMediaErrorLabel(code: string): string {
   if (code === 'IMAGE_KEY_MEMORY_SCAN_FAILED') return '内存扫描未能定位图片密钥，请先在微信中打开一张图片后重试。'
   if (code === 'IMAGE_KEY_MEMORY_SCAN_UNAVAILABLE') return '当前环境无法使用内存扫描，请手动输入密钥。'
   if (code === 'IMAGE_KEY_PROVIDER_NOT_CONFIGURED') return '自动获取组件未就绪，请重启 WeFlow-Lite 后重试；也可以手动输入密钥。'
-  if (code === 'IMAGE_KEY_PROVIDER_AUTH_FAILED') return '自动获取组件的调用校验失败，请重启 WeFlow-Lite 后重试。'
-  if (code === 'IMAGE_KEY_HELPER_FAILED' || code === 'IMAGE_KEY_HELPER_OUTPUT_INVALID' || code === 'KEY_HELPER_OUTPUT_INVALID') return '取钥辅助程序执行失败，请确认微信已打开后重试；详情见日志 image-key.log。'
-  if (code === 'IMAGE_KEY_HELPER_START_FAILED' || code === 'IMAGE_KEY_HELPER_PATH_INVALID' || code === 'KEY_HELPER_START_FAILED' || code === 'KEY_HELPER_PATH_INVALID') return '取钥辅助程序未能启动，请重启或重新安装 WeFlow-Lite。'
+  if (code === 'IMAGE_KEY_PROVIDER_AUTH_FAILED' || code === 'KEY_PROVIDER_AUTH_FAILED') return '自动获取组件的调用校验失败，请重启 WeFlow-Lite 后重试。'
+  if (code === 'IMAGE_KEY_HELPER_FAILED' || code === 'KEY_HELPER_FAILED' || code === 'KEY_HELPER_INPUT_FAILED' || code === 'KEY_HELPER_WAIT_FAILED' || code === 'KEY_HELPER_OUTPUT_TOO_LARGE' || code === 'IMAGE_KEY_HELPER_OUTPUT_INVALID' || code === 'KEY_HELPER_OUTPUT_INVALID') return '取钥辅助程序执行失败，请确认微信已打开后重试；详情见日志 image-key.log。'
+  if (code === 'KEY_VAULT_SEAL_FAILED' || code === 'KEY_VAULT_PIPE_FAILED' || code === 'KEY_VAULT_TICKET_REJECTED' || code === 'KEY_INGEST_EXPIRED' || code === 'NATIVE_INGEST_TICKET_UNAVAILABLE') return '本机密钥保险库通道异常，请重启 WeFlow-Lite 后重试。'
+  if (code === 'IMAGE_KEY_HELPER_START_FAILED' || code === 'IMAGE_KEY_HELPER_PATH_INVALID' || code === 'KEY_HELPER_START_FAILED' || code === 'KEY_HELPER_PATH_INVALID' || code === 'KEY_WORKER_EXITED') return '取钥辅助程序未能启动或提前退出，请重启或重新安装 WeFlow-Lite。'
+  if (code === 'ENGINE_STOPPED' || code === 'ENGINE_START_FAILED') return '连接服务已停止或启动失败，请等待恢复连接后重试。'
+  if (code === 'IMAGE_MEDIA_STATUS_MISSING') return '引擎未返回图片状态，请稍后重新检测。'
   if (code === 'IMAGE_KEY_DAT_VERIFICATION_FAILED') return '缓存密钥无法解开本机图片，请确认账号与微信登录状态后重试。'
   if (code === 'IMAGE_KEY_RESPONSE_INVALID') return '引擎返回的密钥结果不完整，请重试；详情见日志 image-key.log。'
   if (code === 'IMAGE_KEY_AUTO_PLATFORM_UNSUPPORTED') return '当前系统暂不支持自动获取，请手动输入密钥。'

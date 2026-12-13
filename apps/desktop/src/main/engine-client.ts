@@ -44,7 +44,7 @@ import {
 // wait). A cold boot with on-access scanning can exceed the 5 s request default;
 // an Engine that fails still exits and is reported at once.
 const ENGINE_STARTUP_TIMEOUT_MS = 180_000
-const LITE_STARTUP_BUDGET_MS = 120_000
+const LITE_STARTUP_BUDGET_MS = 240_000
 // Account open/discovery/key-import runs SQLCipher key derivation and busy-wait
 // inside data-host; give it a real budget so cold disks or WeChat WAL locks
 // never trigger a 5 s timeout and wedge EngineRequestQueue for 240 s.

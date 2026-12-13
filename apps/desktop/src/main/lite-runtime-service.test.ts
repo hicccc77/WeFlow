@@ -317,3 +317,22 @@ test('live child pipe splits ACK cleanly on stderr with zero arguments', { timeo
   runtime.assertReady()
   assert.deepEqual(failures, [])
 })
+
+test('non-zero and crash pre-ready exits preserve classified engineExitCode instead of ENGINE_STOPPED', async t => {
+  for (const [exitCode, expectedCode] of [
+    [0xC0000135, 'ENGINE_RUNTIME_LIBRARY_MISSING'],
+    [0xC000007B, 'ENGINE_BINARY_INVALID'],
+    [0xE0040007, 'ENGINE_CRASHED'],
+    [1, 'ENGINE_EXITED']
+  ] as const) {
+    const child = runtimeFixture()
+    const scoped = new AbortController()
+    t.after(() => scoped.abort())
+    const failures: string[] = []
+    const runtime = launchRuntimeWithExecutable('synthetic', { cwd: '.', env: {}, signal: scoped.signal },
+      runtimeFailures(failures), child.launch)
+    child.close(exitCode)
+    await assert.rejects(runtime.ready, new RegExp(expectedCode))
+    assert.deepEqual(failures, [expectedCode])
+  }
+})

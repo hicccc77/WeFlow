@@ -12,6 +12,7 @@ import {
   spanWord, topFriendLead, topFriendRows
 } from './features/annual/annual-report/annual-chapters.ts'
 import { annualViewStateOptions, backView, DEFAULT_ANNUAL_VIEW, dualView, withPeriod } from './features/annual/annual-view-state.ts'
+import { conversationDisplayName, reportPersonName } from './features/annual/annual-preferences.ts'
 import {
   bubbleSide, coverLead, coverQuestion, DUAL_CHAPTERS, dualClosingLead, dualClosingQuestion, dualSummaryLines, firstChatLead, monthlySeries, nightLead, PHRASE_TABS,
   phraseCount, phraseList, phrasesLead, replyFacts, totalsLead, versusRows
@@ -35,6 +36,25 @@ import { dualProgressCopy, pickerFailureMessage, reportFailureMessage } from './
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const local = (y: number, m: number, d: number) => new Date(y, m - 1, d).getTime()
 const grid = (fill = 0) => Array.from({ length: 7 }, () => Array(24).fill(fill) as number[])
+
+test('display name preference switches between remark, original WeChat nickname and id cleanly', () => {
+  const id = 'wxid_friend_a'
+  const contact = { remark: '备注甲', displayName: '备注甲', nickname: '原昵称甲' }
+  assert.equal(reportPersonName('remark', id, '备注甲', '旧备注', contact), '备注甲')
+  assert.equal(reportPersonName('remark', id, id, id, contact), '备注甲')
+  assert.equal(reportPersonName('nickname', id, '备注甲', '旧备注', contact), '原昵称甲')
+  assert.equal(reportPersonName('nickname', id, '备注甲', '旧备注', undefined, '原昵称甲'), '原昵称甲')
+  assert.equal(reportPersonName('nickname', id, '备注甲', '旧备注', { ...contact, nickname: ' ' }), id)
+  assert.equal(reportPersonName('id', id, '备注甲', '旧备注', contact), id)
+
+  const direct = { id, name: '备注甲', kind: 'direct' as const, remark: '备注甲', nickname: '原昵称甲' }
+  assert.equal(conversationDisplayName('remark', direct), '备注甲')
+  assert.equal(conversationDisplayName('nickname', direct), '原昵称甲')
+  assert.equal(conversationDisplayName('nickname', { id, name: '备注甲', kind: 'direct', remark: '备注甲' }), id)
+  assert.equal(conversationDisplayName('id', direct), id)
+  assert.equal(conversationDisplayName('nickname', { id: 'room@chatroom', name: '项目群', kind: 'group' }), '项目群')
+  assert.equal(conversationDisplayName('id', { id: 'gh_123', name: '公众号', kind: 'official' }), '公众号')
+})
 
 function annual(overrides: Partial<WeFlowLiteAnnualReportV2> = {}): WeFlowLiteAnnualReportV2 {
   return {

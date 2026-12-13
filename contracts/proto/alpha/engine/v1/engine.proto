@@ -294,6 +294,8 @@ message Conversation {
   OfficialAccountKind official_account_kind = 11;
   optional uint32 unread_count = 12;
   optional bool is_muted = 13;
+  optional string remark = 14;
+  optional string nickname = 15;
 }
 
 message ListConversationsResponse {

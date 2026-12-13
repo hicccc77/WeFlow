@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { AnnualSettings } from '../home/AnnualSettings'
 import { usePerson } from '../hooks/use-person'
 import { useReportRun } from '../hooks/use-report-run'
 import { dualFolderName, dualHeading, dualTitle, NO_YEAR_COUNTS, type ReportPeriod } from '../report-period'
@@ -58,7 +59,7 @@ export function DualReportView({ accountId, accountEpoch, conversationId, displa
   return <ReportShell kind="dual" heading={dualHeading(name)} title={title} period={period} years={years} counts={NO_YEAR_COUNTS} onPeriodChange={onPeriodChange} onClose={onClose}
     onRegenerate={run.phase === 'upgrade' ? undefined : run.rerun} regenerating={run.phase === 'running' || run.phase === 'loading'}
     generatedAt={run.phase === 'ready' ? run.generatedAt : null}
-    chapters={chapters} folderName={dualFolderName(name, period)} status={<ReportRunStatus run={run} title={title} progressCopy={dualProgressCopy} />}>
+    chapters={chapters} folderName={dualFolderName(name, period)} actions={<AnnualSettings />} status={<ReportRunStatus run={run} title={title} progressCopy={dualProgressCopy} />}>
     {report && chapters.map((chapter, index) => {
       const View = CHAPTER_VIEWS[chapter.id]
       return <View key={chapter.id} accountId={accountId} report={report} index={index} name={name} />

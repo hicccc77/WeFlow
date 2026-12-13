@@ -3,6 +3,11 @@ import { isAbsolute, join, relative } from 'node:path'
 import { PRODUCT_NAME } from '../shared/brand.ts'
 
 const PREVIOUS_LITE_DIRECTORY = 'WeFlow Lite'
+const UNIX_CHROMIUM_SINGLETON_SYMLINKS = new Set([
+  'SingletonLock',
+  'SingletonCookie',
+  'SingletonSocket'
+])
 
 function profileExists(path: string): boolean {
   try {
@@ -29,7 +34,11 @@ export function configureApplicationUserData(app: {
   if (relative(root, realpathSync.native(root))) throw new Error('LITE_PROFILE_PATH_REDIRECTED')
   for (const entry of readdirSync(root)) {
     const info = lstatSync(join(root, entry))
-    if (info.isSymbolicLink() || (/\.(?:db|sqlite3)(?:-wal|-shm|-journal)?$/i.test(entry) && info.nlink !== 1)) {
+    const allowedSingleton = process.platform !== 'win32'
+      && info.isSymbolicLink()
+      && UNIX_CHROMIUM_SINGLETON_SYMLINKS.has(entry)
+    if ((info.isSymbolicLink() && !allowedSingleton)
+      || (/\.(?:db|sqlite3)(?:-wal|-shm|-journal)?$/i.test(entry) && info.nlink !== 1)) {
       throw new Error('LITE_PROFILE_STORAGE_REDIRECTED')
     }
   }

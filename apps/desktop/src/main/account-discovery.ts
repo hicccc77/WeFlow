@@ -166,14 +166,24 @@ async function scanRoot(root: Root, result: AccountDataSourceDetection, io: Disc
 export function defaultAccountDataRoots(context: AccountDiscoveryContext): string[] {
   const paths = context.platform === 'win32' ? win32 : posix
   const roots = [paths.join(context.documents, 'xwechat_files'), paths.join(context.documents, 'WeChat Files')]
+  if (context.platform === 'darwin') {
+    roots.unshift(paths.join(context.home, 'Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files'))
+  } else if (context.platform === 'linux') {
+    roots.push(paths.join(context.documents, 'WeChat_Data/xwechat_files'), paths.join(context.home, '.local/share/WeChat/xwechat_files'),
+      paths.join(context.home, '.xwechat/xwechat_files'), paths.join(context.home, '.var/app/com.tencent.WeChat/data/WeChat/xwechat_files'))
+  }
   roots.push(paths.join(context.home, 'xwechat_files'))
   if (context.platform === 'win32') roots.push(paths.join(context.home, 'WeChat Files'))
   return roots
 }
 
-/** Where the system directory chooser opens. */
-export function accountDirectoryDialogStart(_platform: string, _home: string): string | undefined {
-  return undefined
+/**
+ * Where the system directory chooser opens. The macOS panel hides ~/Library, and
+ * WeChat 4.x keeps its data in its container there, so on macOS it starts in that
+ * xwechat_files folder (the panel falls back to its usual place when it is absent).
+ */
+export function accountDirectoryDialogStart(platform: string, home: string): string | undefined {
+  return platform === 'darwin' ? posix.join(home, 'Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files') : undefined
 }
 
 export function resolveWechatConfiguredRoot(value: string, documents: string): string {
@@ -262,6 +272,15 @@ export async function detectAccountDataSources(context: AccountDiscoveryContext,
   if (context.platform === 'win32') {
     const configured = await windowsConfiguredRoot(context, result, io)
     if (configured) roots.push({ path: configured, origin: 'wechat-config' })
+  }
+  if (context.platform === 'darwin') {
+    const support = join(context.home, 'Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat')
+    try {
+      const real = await realDirectory(support, io)
+      for (const name of await directoryNames(real, result, io)) {
+        if (/^\d+(?:\.\d+)+(?:b\d+(?:\.\d+)*)?$/.test(name)) roots.push({ path: join(real, name), origin: 'default' })
+      }
+    } catch (error) { if (!missing(error)) addDiagnostic(result, diagnostic(error)) }
   }
   roots.push(...defaultAccountDataRoots(context).map((path) => ({ path, origin: 'default' as const })))
   const seen = new Set<string>()

@@ -190,7 +190,7 @@ test('the Engine launches zero-arg runtime supervisor, waits for ACK before Hell
         if (failure === 'exit with ACK') { activeProcess?.stderr.write(ack); activeProcess?.exit(1) }
         if (failure === 'denial with ACK') { activeProcess?.stderr.write(ack); activeProcess?.stderr.write(deny) }
         if (failure === 'cancelled') await client.stop()
-        if (failure === 'timeout') sub.mock.timers.tick(120_000)
+        if (failure === 'timeout') sub.mock.timers.tick(240_000)
         const result = await start
         assert.equal(result.state, 'unavailable')
         if (failure === 'timeout') assert.equal(result.errorCode, LITE_RUNTIME_STARTUP_TIMEOUT)

@@ -19,6 +19,8 @@ export type ConversationListItem = ConversationListMetadata & {
   unread?: number
   muted?: boolean
   kind: 'direct' | 'group' | 'official'
+  remark?: string
+  nickname?: string
 }
 
 type FolderEntry = Extract<ConversationListEntry<ConversationListItem>, { kind: 'group' }>

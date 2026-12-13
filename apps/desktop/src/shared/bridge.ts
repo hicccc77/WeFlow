@@ -94,6 +94,9 @@ export type WeFlowLiteConversation = {
   /** Do-not-disturb state when provided by the native store. */
   isMuted?: boolean
   officialAccountKind?: 'subscription' | 'service' | 'enterprise'
+  /** Contact remark and original WeChat nickname when provided by contact.db enrichment. */
+  remark?: string
+  nickname?: string
 }
 
 export type WeFlowLiteConversationPage = {

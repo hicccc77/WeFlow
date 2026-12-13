@@ -7,6 +7,7 @@ import { Tabs } from '../../../components/ui/tabs'
 import { ConnectAccountButton } from '../../../components/workspace/ConnectAccountButton'
 import { EmptyState } from '../../../components/ui/empty-state'
 import { resolveExportRequest } from '../export-center-model'
+import { conversationDisplayName, useReportNamePreference } from '../../annual/annual-preferences'
 import { consumeExportTaskCenterRequest, useExportTaskCenterRequest } from '../export-dialog-store'
 import { useExportTasks } from '../export-tasks'
 import { SessionExportTab, type ExportPreselection } from './sessions/SessionExportTab'
@@ -58,7 +59,10 @@ export function ExportCenter() {
   const accountId = hasRemoteAccount ? activeAccountId : ''
   const activeTasks = useExportTasks(accountId).filter(task => task.state !== 'done')
   const running = activeTasks.length
-  const conversations = useMemo(() => remoteConversations.filter(item => item.accountId === accountId).map(item => ({ id: item.id, name: item.name })), [accountId, remoteConversations])
+  const namePreference = useReportNamePreference()
+  const conversations = useMemo(() => remoteConversations
+    .filter(item => item.accountId === accountId)
+    .map(item => ({ id: item.id, name: conversationDisplayName(namePreference, item) })), [accountId, namePreference, remoteConversations])
   const names = useMemo(() => new Map(conversations.map(item => [item.id, item.name])), [conversations])
   const chooseTab = (next: ExportTab) => {
     if (next === tab) return

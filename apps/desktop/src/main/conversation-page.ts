@@ -33,6 +33,8 @@ export function conversationPageResponse(value: { items: Array<Omit<WeFlowLiteCo
     ...(typeof item.unreadCount === 'number' ? { unreadCount: item.unreadCount } : {}),
     ...(item.isMuted !== undefined ? { isMuted: item.isMuted } : {}),
     ...(item.officialAccountKind === 1 || item.officialAccountKind === 2 || item.officialAccountKind === 3
-      ? { officialAccountKind: OFFICIAL_ACCOUNT_KINDS[item.officialAccountKind] } : {})
+      ? { officialAccountKind: OFFICIAL_ACCOUNT_KINDS[item.officialAccountKind] } : {}),
+    ...(item.remark ? { remark: item.remark } : {}),
+    ...(item.nickname ? { nickname: item.nickname } : {})
   })) }
 }

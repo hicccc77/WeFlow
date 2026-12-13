@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { RefreshCcw, X } from 'lucide-react'
 import type { ReportImageFile, WeFlowLiteAnnualReportV2 } from '../../../../../shared/aggregate-analysis'
 import { Select } from '../../../components/ui/select/Select'
+import { AnnualSettings } from '../home/AnnualSettings'
 import { usePerson } from '../hooks/use-person'
 import { useReportRun } from '../hooks/use-report-run'
 import { annualFolderName, annualTitle, parsePeriod, periodSelectOptions, periodValue, type ReportPeriod, type YearCounts } from '../report-period'
@@ -590,6 +591,7 @@ export function AnnualReportView({ accountId, accountEpoch, period, years, count
             options={options}
             onChange={value => onPeriodChange(parsePeriod(value))}
           />
+          <AnnualSettings className="top-pill" />
           {run.phase !== 'upgrade' && (
             <button
               type="button"

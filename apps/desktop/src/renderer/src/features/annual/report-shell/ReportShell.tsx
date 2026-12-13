@@ -30,7 +30,7 @@ const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion:
  * runs or failed. While images are exported every tooltip, menu and hint is suppressed, Esc
  * stops the export instead of closing, and each chapter shows its folio.
  */
-export function ReportShell({ kind, heading, title, period, years, counts, onPeriodChange, onClose, onRegenerate, regenerating, generatedAt, chapters, folderName, status, children }: {
+export function ReportShell({ kind, heading, title, period, years, counts, onPeriodChange, onClose, onRegenerate, regenerating, generatedAt, chapters, folderName, actions, status, children }: {
   kind: 'annual' | 'dual'
   /** The toolbar heading, e.g. "年度报告" or "与阿甲的双人报告". */
   heading: string
@@ -48,6 +48,7 @@ export function ReportShell({ kind, heading, title, period, years, counts, onPer
   /** The rendered chapters, in order; empty until the report is ready. */
   chapters: readonly ChapterMeta[]
   folderName: string
+  actions?: ReactNode
   status?: ReactNode
   children?: ReactNode
 }) {
@@ -127,6 +128,7 @@ export function ReportShell({ kind, heading, title, period, years, counts, onPer
               <span className="report-export-progress" role="status">{exportProgressCopy(exporter.state.done, exporter.state.total)}</span>
               <button type="button" className="analytics-button" onClick={exporter.cancel}><X size={14} aria-hidden="true" />取消导出</button>
             </>}
+            {!exporting && actions}
             {!exporting && exporter.supported && chapters.length > 0 && <button ref={exportButton} type="button" className="analytics-button" onClick={exporter.start}>
               <ImageDown size={14} aria-hidden="true" />导出图片
             </button>}

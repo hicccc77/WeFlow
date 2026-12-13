@@ -11,7 +11,7 @@ import { EXPORT_MEDIA_WORK_WEIGHT, exportRowWork, exportTaskWorkProgress } from 
 /** Pure state for the 导出中心 page; hooks and components stay thin around it. */
 
 export type ExportConversationKind = 'direct' | 'group' | 'official'
-export type ExportConversation = { id: string; name: string; kind: ExportConversationKind; preview?: string }
+export type ExportConversation = { id: string; name: string; kind: ExportConversationKind; preview?: string; remark?: string; nickname?: string }
 /** A row of the 会话导出 table: the conversation as the chat list holds it. */
 export type ExportSessionRow = ExportConversation & { avatarUri?: string; lastActivityUnixMs?: string }
 export type ExportKindFilter = 'all' | ExportConversationKind
@@ -28,7 +28,11 @@ export const EXPORT_KIND_LABELS: Record<ExportConversationKind, string> = { dire
 export function filterExportConversations<T extends ExportConversation>(items: readonly T[], kind: ExportKindFilter, query: string): T[] {
   const needle = query.trim().toLowerCase()
   return items.filter(item => (kind === 'all' || item.kind === kind)
-    && (!needle || item.name.toLowerCase().includes(needle) || item.id.toLowerCase().includes(needle)))
+    && (!needle
+      || item.name.toLowerCase().includes(needle)
+      || (item.remark?.toLowerCase().includes(needle) ?? false)
+      || (item.nickname?.toLowerCase().includes(needle) ?? false)
+      || item.id.toLowerCase().includes(needle)))
 }
 
 export function exportKindCounts(items: readonly ExportConversation[]): Record<ExportKindFilter, number> {

@@ -761,6 +761,8 @@ export interface Conversation {
   officialAccountKind: OfficialAccountKind;
   unreadCount?: number | undefined;
   isMuted?: boolean | undefined;
+  remark?: string | undefined;
+  nickname?: string | undefined;
 }
 
 export interface ListConversationsResponse {
@@ -5364,6 +5366,8 @@ function createBaseConversation(): Conversation {
     officialAccountKind: 0,
     unreadCount: undefined,
     isMuted: undefined,
+    remark: undefined,
+    nickname: undefined,
   };
 }
 
@@ -5413,6 +5417,12 @@ export const Conversation: MessageFns<Conversation> = {
     }
     if (message.isMuted !== undefined) {
       writer.uint32(104).bool(message.isMuted);
+    }
+    if (message.remark !== undefined) {
+      writer.uint32(114).string(message.remark);
+    }
+    if (message.nickname !== undefined) {
+      writer.uint32(122).string(message.nickname);
     }
     return writer;
   },
@@ -5534,6 +5544,22 @@ export const Conversation: MessageFns<Conversation> = {
             message.isMuted = reader.bool();
             continue;
           }
+          case 14: {
+            if (tag !== 114) {
+              break;
+            }
+
+            message.remark = reader.string();
+            continue;
+          }
+          case 15: {
+            if (tag !== 122) {
+              break;
+            }
+
+            message.nickname = reader.string();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -5601,6 +5627,8 @@ export const Conversation: MessageFns<Conversation> = {
         : isSet(object.is_muted)
         ? globalThis.Boolean(object.is_muted)
         : undefined,
+      remark: isSet(object.remark) ? globalThis.String(object.remark) : undefined,
+      nickname: isSet(object.nickname) ? globalThis.String(object.nickname) : undefined,
     };
   },
 
@@ -5645,6 +5673,12 @@ export const Conversation: MessageFns<Conversation> = {
     if (message.isMuted !== undefined) {
       obj.isMuted = message.isMuted;
     }
+    if (message.remark !== undefined) {
+      obj.remark = message.remark;
+    }
+    if (message.nickname !== undefined) {
+      obj.nickname = message.nickname;
+    }
     return obj;
   },
 
@@ -5670,6 +5704,8 @@ export const Conversation: MessageFns<Conversation> = {
     message.officialAccountKind = object.officialAccountKind ?? 0;
     message.unreadCount = object.unreadCount ?? undefined;
     message.isMuted = object.isMuted ?? undefined;
+    message.remark = object.remark ?? undefined;
+    message.nickname = object.nickname ?? undefined;
     return message;
   },
 };

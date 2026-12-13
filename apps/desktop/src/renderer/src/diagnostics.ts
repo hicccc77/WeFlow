@@ -129,6 +129,11 @@ const CATALOG: Record<string, Diagnosis> = {
     cause: '密钥无法加密保存到本机保险库：保险库未配置或根密钥文件不可写。',
     action: '重启 WeFlow-Lite 重建保险库；仍失败时检查数据目录权限。'
   },
+  NATIVE_VAULT_KEY_PROVIDER_INVALID: {
+    title: '本机密钥保护服务无效',
+    cause: '当前环境未正确初始化本机密钥保险库提供程序。',
+    action: '重启 WeFlow-Lite；仍失败时重新安装最新版本。'
+  },
   DATABASE_KEY_IMPORT_FAILED: {
     title: '密钥导入未完成',
     cause: '取钥或导入链路返回了未分类错误，真实原因已写入终端日志。',
@@ -204,11 +209,58 @@ const CATALOG: Record<string, Diagnosis> = {
     cause: '取到的候选密钥没有通过数据库只读校验，结果不可用。',
     action: '重试一次；持续失败请确认微信已登录该账号。'
   },
+  KEY_ADMIN_AUTH_CANCELED: {
+    title: '已取消管理员授权',
+    cause: '在系统管理员密码确认窗口点击了取消，本次自动取钥未开始。',
+    action: '重新点击“连接微信”，并在系统弹窗中完成 Mac 登录密码或触控 ID 确认。'
+  },
   KEY_HELPER_BUSY: {
     title: '上一次取钥仍在进行',
     cause: '上一次取钥的组件还没有结束。它会在自己的时限内退出。',
     action: '稍后再试；若持续出现，等待几分钟后重新点击“连接微信”。'
   },
+  KEY_HELPER_DEPENDENCY_MISSING: {
+    title: '缺少 Frida 命令行工具',
+    cause: 'macOS 自动取钥所需的 Frida 命令行工具没有找到。',
+    action: '在终端执行 pip3 install --user frida-tools（Apple 芯片请使用原生 arm64 Python）后重试，或改用手动输入密钥。'
+  },
+  KEY_HELPER_POLICY_REJECTED: {
+    title: '取钥辅助程序拒绝了本次获取',
+    cause: '取钥辅助程序的运行检查没有通过，本次没有获取到密钥。WeFlow-Lite 的其他功能不受影响。',
+    action: '重试一次；持续失败请导出问题日志反馈，日志里带有定位信息。'
+  },
+  KEY_SIP_ENABLED: {
+    title: '需要先关闭系统完整性保护（SIP）',
+    cause: 'macOS 自动取钥需要附加到微信进程，当前 Mac 的 SIP 调试限制处于开启状态，取钥没有开始。',
+    action: '进入恢复模式（Apple 芯片请关机后长按电源键）打开终端执行 csrutil disable（或 csrutil enable --without debug），重启电脑后再重试；也可在下方展开“输入密钥”手动连接。'
+  },
+  FRIDA_FAILED: { title: '取钥组件执行失败', cause: '取钥组件未完成执行，现有信息不能确定失败阶段。', action: '请导出问题日志，按具体阶段检查运行环境。' },
+  FRIDA_PYTHON_RESOLVE_FAILED: { title: '无法定位取钥解释器', cause: 'Frida 启动脚本对应的 Python 不可读取或不可执行。', action: '检查当前 Frida 安装环境；在同一环境重新安装 frida-tools。' },
+  FRIDA_PYTHON_IMPORT_FAILED: { title: '取钥依赖加载失败', cause: '当前取钥解释器无法加载 Frida 依赖。', action: '在当前 Frida 对应的 Python 环境安装或修复 frida，避免混用多个解释器。' },
+  FRIDA_ATTACH_FAILED: { title: '无法附加到微信进程取钥', cause: '取钥组件在附加微信进程时失败。', action: '检查微信是否仍在运行、附加权限（SIP 状态），并确认 Frida 使用原生 Apple Silicon (arm64) Python 环境而非 Intel Rosetta 环境后重试。' },
+  FRIDA_PYTHON_EXITED: { title: '取钥进程提前退出', cause: '取钥进程未完成捕获就退出了。', action: '请导出问题日志核对退出阶段及退出码。' },
+  FRIDA_PYTHON_SIGNALED: { title: '取钥进程被系统终止', cause: '取钥进程被信号中断。', action: '检查系统诊断与日志中的终止信号。' },
+  FRIDA_SESSION_DETACHED: { title: '取钥连接已断开', cause: 'Frida 会话在捕获完成前断开。', action: '确认微信仍在运行后重试，并检查断开原因。' },
+  FRIDA_SCRIPT_READ_FAILED: { title: '取钥脚本阶段失败', cause: '取钥脚本读取、创建或执行未成功，具体阶段见日志。', action: '检查日志对应阶段、临时目录权限和 Frida 兼容性。' },
+  FRIDA_SCRIPT_CREATE_FAILED: { title: '取钥脚本阶段失败', cause: '取钥脚本读取、创建或执行未成功，具体阶段见日志。', action: '检查日志对应阶段、临时目录权限和 Frida 兼容性。' },
+  FRIDA_SCRIPT_LOAD_FAILED: { title: '取钥脚本阶段失败', cause: '取钥脚本读取、创建或执行未成功，具体阶段见日志。', action: '检查日志对应阶段、临时目录权限和 Frida 兼容性。' },
+  FRIDA_SCRIPT_RUNTIME_FAILED: { title: '取钥脚本运行失败', cause: '取钥脚本在微信进程内运行或安装钩子时发生异常，具体阶段和原因见日志。', action: '检查当前 macOS / 微信版本与 Frida 兼容性，升级或重装原生 arm64 版 frida / frida-tools 后重试，或导出日志排查具体原因。' },
+  FRIDA_HOOK_FAILED: { title: '取钥钩子安装或运行失败', cause: '无法在微信进程内安装或执行密钥捕获钩子，具体原因见日志。', action: '检查当前 macOS / 微信版本与 Frida 兼容性，升级或重装原生 arm64 版 frida / frida-tools 后重试，或导出日志排查具体原因。' },
+  FRIDA_MESSAGE_FAILED: { title: '取钥脚本阶段失败', cause: '取钥脚本读取、创建或执行未成功，具体阶段见日志。', action: '检查日志对应阶段、临时目录权限和 Frida 兼容性。' },
+  FRIDA_SCRIPT_FAILED: { title: '取钥脚本阶段失败', cause: '取钥脚本读取、创建或执行未成功，具体阶段见日志。', action: '检查日志对应阶段、临时目录权限和 Frida 兼容性。' },
+  FRIDA_SCRIPT_WRITE_FAILED: { title: '取钥脚本阶段失败', cause: '取钥脚本读取、创建或执行未成功，具体阶段见日志。', action: '检查日志对应阶段、临时目录权限和 Frida 兼容性。' },
+  FRIDA_HARNESS_WRITE_FAILED: { title: '取钥脚本阶段失败', cause: '取钥脚本读取、创建或执行未成功，具体阶段见日志。', action: '检查日志对应阶段、临时目录权限和 Frida 兼容性。' },
+  FRIDA_PRIVATE_DIR_FAILED: { title: '取钥脚本阶段失败', cause: '取钥脚本读取、创建或执行未成功，具体阶段见日志。', action: '检查日志对应阶段、临时目录权限和 Frida 兼容性。' },
+  FRIDA_SPAWN_FAILED: { title: '取钥进程运行异常', cause: '取钥进程启动或进程间通信失败，具体阶段见日志。', action: '检查日志中的系统状态与运行环境后重试。' },
+  FRIDA_PYTHON_EXEC_FAILED: { title: '取钥进程运行异常', cause: '取钥进程启动或进程间通信失败，具体阶段见日志。', action: '检查日志中的系统状态与运行环境后重试。' },
+  FRIDA_PIPE_FAILED: { title: '取钥进程运行异常', cause: '取钥进程启动或进程间通信失败，具体阶段见日志。', action: '检查日志中的系统状态与运行环境后重试。' },
+  FRIDA_FORK_FAILED: { title: '取钥进程运行异常', cause: '取钥进程启动或进程间通信失败，具体阶段见日志。', action: '检查日志中的系统状态与运行环境后重试。' },
+  FRIDA_IO_FAILED: { title: '取钥进程运行异常', cause: '取钥进程启动或进程间通信失败，具体阶段见日志。', action: '检查日志中的系统状态与运行环境后重试。' },
+  FRIDA_WAIT_FAILED: { title: '取钥进程运行异常', cause: '取钥进程启动或进程间通信失败，具体阶段见日志。', action: '检查日志中的系统状态与运行环境后重试。' },
+  FRIDA_INPUT_FAILED: { title: '取钥进程运行异常', cause: '取钥进程启动或进程间通信失败，具体阶段见日志。', action: '检查日志中的系统状态与运行环境后重试。' },
+  FRIDA_TIMEOUT_HOOK_NOT_INSTALLED: { title: '取钥等待超时', cause: '等待期间未安装钩子、未收到候选或候选未通过验证。', action: '按日志中的具体阶段重试；需要捕获登录过程时，先开始取钥再登录自己的微信账号。' },
+  FRIDA_TIMEOUT_NO_CANDIDATE: { title: '取钥等待超时', cause: '等待期间未安装钩子、未收到候选或候选未通过验证。', action: '按日志中的具体阶段重试；需要捕获登录过程时，先开始取钥再登录自己的微信账号。' },
+  FRIDA_TIMEOUT_CANDIDATES_REJECTED: { title: '取钥等待超时', cause: '等待期间未安装钩子、未收到候选或候选未通过验证。', action: '按日志中的具体阶段重试；需要捕获登录过程时，先开始取钥再登录自己的微信账号。' },
   KEY_HELPER_FAILED: {
     title: '取钥组件运行失败',
     cause: '取钥组件没有返回可用结果。',
@@ -402,6 +454,41 @@ const CATALOG: Record<string, Diagnosis> = {
     cause: '连接组件在完成启动前退出，没有报告具体原因。',
     action: '点击“重试启动连接服务”；仍失败时把错误码反馈给开发；如能进入应用，可在 设置 › 关于与更新 › 运行日志 中开启记录后复现，并附上日志。'
   },
+  ENGINE_STOPPED: {
+    title: '连接服务已停止',
+    cause: '连接组件在完成启动前已停止或被外部程序（如安全软件或系统策略）提前结束。',
+    action: '点击“重试启动连接服务”；若安装目录被安全软件拦截，请先添加信任后再重启 WeFlow-Lite。'
+  },
+  ENGINE_START_FAILED: {
+    title: '连接服务启动失败',
+    cause: '桌面端无法启动或连接到本地连接组件。',
+    action: '点击“重试启动连接服务”；仍失败时请导出运行日志并反馈。'
+  },
+  ENGINE_HELLO_MISSING: {
+    title: '连接服务握手未完成',
+    cause: '连接组件已启动但未返回初始化握手响应。',
+    action: '点击“重试启动连接服务”；仍失败时退出并重新打开 WeFlow-Lite。'
+  },
+  ENGINE_REQUEST_FAILED: {
+    title: '连接服务请求失败',
+    cause: '发送给本地连接组件的请求未能成功执行。',
+    action: '重试一次；持续失败时重启 WeFlow-Lite。'
+  },
+  ENGINE_TRANSPORT_FAILED: {
+    title: '连接服务通信异常',
+    cause: '桌面端与本地连接组件之间的管道通信发生错误。',
+    action: '点击“重试启动连接服务”重新建立连接。'
+  },
+  ENGINE_TRUNCATED_FRAME: {
+    title: '连接服务消息不完整',
+    cause: '连接组件返回了被截断的通信帧，通常伴随组件异常退出。',
+    action: '点击“重试启动连接服务”；仍失败时请导出运行日志并反馈。'
+  },
+  ENGINE_RUNTIME_PATH_INVALID: {
+    title: '运行组件路径无效',
+    cause: '连接组件的工作目录或二进制路径不是有效的绝对路径。',
+    action: '请通过正常安装包重新安装并启动 WeFlow-Lite。'
+  },
   RUNTIME_DATA_DIR_UNWRITABLE: {
     title: '无法写入 WeFlow-Lite 数据目录',
     cause: 'WeFlow-Lite 的用户数据目录没有写入权限，或被其他程序占用/拦截。',
@@ -424,7 +511,7 @@ const CATALOG: Record<string, Diagnosis> = {
   },
   LITE_RUNTIME_STARTUP_TIMEOUT: {
     title: '连接服务启动超时',
-    cause: '组件释放、校验和启动共用的 120 秒时间已用完。',
+    cause: '组件释放、校验和启动共用的 240 秒时间已用完。',
     action: '点击“重试启动连接服务”。如果仍超时，请导出日志。'
   },
   LITE_RUNTIME_COMPONENT_REJECTED: {
@@ -451,6 +538,11 @@ const CATALOG: Record<string, Diagnosis> = {
     title: '检测过程异常',
     cause: '检测调用抛出了未分类错误。',
     action: '重新执行刚才的操作；仍失败时退出并重新打开 WeFlow-Lite。'
+  },
+  ONBOARDING_OPERATION_FAILED: {
+    title: '操作未完成',
+    cause: '当前操作返回了未分类错误。',
+    action: '重试一次；仍失败时退出并重新打开 WeFlow-Lite，或在设置中导出运行日志反馈。'
   },
   PROBE_FAILED: {
     title: '单项检测失败',

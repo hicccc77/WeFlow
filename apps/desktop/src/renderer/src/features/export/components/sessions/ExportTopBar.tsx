@@ -1,11 +1,12 @@
 import { ErrorLogExport } from '../../../../components/ErrorLogExport'
 import { MotionParagraph, Presence } from '../../../../components/ui/motion'
 import { useState } from 'react'
-import { FileOutput, FolderOpen } from 'lucide-react'
+import { FileOutput, FolderOpen, UserRound } from 'lucide-react'
 import { CHAT_EXPORT_FORMATS } from '../../../../chat-export'
 import { workspaceWorkflowError } from '../../../../workspace-export-ux'
 import { Select } from '../../../../components/ui/select/Select'
 import { TruncatedText } from '../../../../components/ui/tooltip/TruncatedText'
+import { REPORT_NAME_OPTIONS, updateReportNamePreference, useReportNamePreference, type ReportNamePreference } from '../../../annual/annual-preferences'
 import { updateExportPreferences, useExportPreferences } from '../../export-preferences'
 
 const FORMAT_OPTIONS = CHAT_EXPORT_FORMATS.map(item => ({ value: item.id, label: `${item.name}（.${item.extension}）` }))
@@ -19,6 +20,7 @@ export function ExportTopBar({ totalSessions, totalMessages, mediaTotal }: {
   totalSessions?: number; totalMessages?: number | null; mediaTotal?: number | null
 }) {
   const preferences = useExportPreferences()
+  const namePreference = useReportNamePreference()
   const [choosing, setChoosing] = useState(false)
   const [error, setError] = useState('')
   const choose = async () => {
@@ -51,6 +53,10 @@ export function ExportTopBar({ totalSessions, totalMessages, mediaTotal }: {
           text={preferences.directory || '选择保存位置…'} />
         <span className="export-dir-action">{choosing ? '选择中…' : '更改'}</span>
       </button>
+      <div className="export-topbar-item is-name-preference">
+        <span className="export-topbar-label"><UserRound size={14} aria-hidden="true" />好友名称</span>
+        <Select<ReportNamePreference> size="sm" label="好友名称显示方式" value={namePreference} options={REPORT_NAME_OPTIONS} minMenuWidth={132} onChange={updateReportNamePreference} />
+      </div>
       <div className="export-topbar-item is-format">
         <span className="export-topbar-label"><FileOutput size={14} aria-hidden="true" />默认格式</span>
         <Select<string> size="sm" label="默认导出格式" value={preferences.format} options={FORMAT_OPTIONS} minMenuWidth={220} onChange={format => updateExportPreferences({ format })} />

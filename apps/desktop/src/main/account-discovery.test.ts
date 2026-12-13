@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createHash } from 'node:crypto'
+import { createCipheriv, createHash, randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { dirname, join, parse, resolve } from 'node:path'
 import * as fs from 'node:fs/promises'
@@ -30,11 +30,18 @@ test('platform defaults are bounded Weixin locations, not whole disks or recursi
   assert.ok(windows.includes('D:\\Redirected Documents\\xwechat_files'))
   assert.ok(windows.includes('C:\\Users\\demo\\WeChat Files'))
   assert.equal(windows.includes('C:\\'), false)
-  assert.ok(windows.every((path) => path.length > 8))
+  const mac = defaultAccountDataRoots({ platform: 'darwin', home: '/Users/demo', documents: '/Users/demo/Documents', appData: '/Users/demo/Library/Application Support' })
+  assert.ok(mac.includes('/Users/demo/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files'))
+  const linux = defaultAccountDataRoots({ platform: 'linux', home: '/home/demo', documents: '/home/demo/Documents', appData: '/home/demo/.config' })
+  assert.ok(linux.includes('/home/demo/.xwechat/xwechat_files'))
+  assert.ok(linux.includes('/home/demo/Documents/WeChat_Data/xwechat_files'))
+  assert.ok([...windows, ...mac, ...linux].every((path) => path.length > 8))
 })
 
-test('directory chooser keeps platform default', () => {
+test('the macOS directory chooser starts in the hidden WeChat container; elsewhere it keeps its default', () => {
+  assert.equal(accountDirectoryDialogStart('darwin', '/Users/demo'), '/Users/demo/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files')
   assert.equal(accountDirectoryDialogStart('win32', 'C:\\Users\\demo'), undefined)
+  assert.equal(accountDirectoryDialogStart('linux', '/home/demo'), undefined)
 })
 
 test('detects custom account names and db_storage from metadata without opening any database or deeper tree', async () => {
@@ -58,7 +65,28 @@ test('detects custom account names and db_storage from metadata without opening 
   })
 })
 
-test('candidates carry stored avatars without opening account databases', async () => {
+// The documented global_config layout: u32 length, AES-128-CFB body with the
+// public constant key, IV at bytes 12..28 of the sibling .crc file.
+async function globalConfig(source: string, entries: Array<[string, string]>): Promise<void> {
+  const varint = (value: number) => { const bytes: number[] = []; let v = value; while (v >= 0x80) { bytes.push((v & 0x7f) | 0x80); v >>>= 7 } bytes.push(v); return Buffer.from(bytes) }
+  const body = Buffer.concat(entries.map(([key, value]) => {
+    const inner = Buffer.concat([varint(Buffer.byteLength(value)), Buffer.from(value, 'utf8')])
+    return Buffer.concat([varint(Buffer.byteLength(key)), Buffer.from(key, 'utf8'), varint(inner.length), inner])
+  }))
+  const header = Buffer.alloc(4)
+  const plain = Buffer.concat([header, body])
+  header.writeUInt32LE(plain.length, 0)
+  const meta = Buffer.alloc(28)
+  randomBytes(16).copy(meta, 12)
+  const cipher = createCipheriv('aes-128-cfb', Buffer.from('xwechat_crypt_ke', 'utf8'), meta.subarray(12, 28))
+  cipher.setAutoPadding(false)
+  const config = join(source, 'all_users', 'config', 'global_config')
+  await fs.mkdir(dirname(config), { recursive: true })
+  await fs.writeFile(config, Buffer.concat([header, cipher.update(plain), cipher.final()]))
+  await fs.writeFile(`${config}.crc`, meta)
+}
+
+test('candidates carry the stored avatar of each account and the nickname of the latest login only', async () => {
   await fixture(async (_root, original) => {
     // The avatar read refuses redirected paths, and macOS temp is a symlink.
     const context = { ...original, documents: await fs.realpath(original.documents) }
@@ -72,11 +100,13 @@ test('candidates carry stored avatars without opening account databases', async 
     const databases = [await account(join(source, 'wxid_latest_a1b2')), await account(join(source, 'wxid_other_c3d4')), await account(join(source, 'never_signed_in'))]
     await avatar('wxid_latest', jpeg('latest'))
     await avatar('wxid_other', jpeg('other'))
+    await globalConfig(source, [['mmkv_key_user_name', 'wxid_latest'], ['mmkv_key_nick_name', ' 合成\u0007昵称 '], ['mmkv_key_head_img_url', 'https://wx.qlogo.cn/mmhead/synthetic/132']])
     const opened: string[] = []
     const result = await detectAccountDataSources(context, { ...fs, open: async (...args) => { opened.push(String(args[0])); return fs.open(...args) } })
     const byDirectory = Object.fromEntries(result.candidates.map((item) => [item.accountDirectory, item]))
     assert.deepEqual(Object.keys(byDirectory).sort(), ['never_signed_in', 'wxid_latest_a1b2', 'wxid_other_c3d4'])
     assert.equal(byDirectory.wxid_latest_a1b2.wxid, 'wxid_latest')
+    assert.equal(byDirectory.wxid_latest_a1b2.nickname, '合成昵称')
     assert.equal(byDirectory.wxid_latest_a1b2.avatarDataUrl, `data:image/jpeg;base64,${jpeg('latest').toString('base64')}`)
     assert.equal(byDirectory.wxid_other_c3d4.wxid, 'wxid_other')
     assert.equal(byDirectory.wxid_other_c3d4.nickname, undefined)
@@ -90,6 +120,7 @@ test('candidates carry stored avatars without opening account databases', async 
     assert.ok(databases.every((database) => !opened.includes(database)))
     // The explicit chooser describes the folder the same way.
     const chosen = await chooseAccountDataDirectory(async () => join(source, 'wxid_latest_a1b2'))
+    assert.equal(chosen.detection?.candidates[0]?.nickname, '合成昵称')
     assert.equal(chosen.detection?.candidates[0]?.avatarDataUrl, byDirectory.wxid_latest_a1b2.avatarDataUrl)
   })
 })
@@ -115,6 +146,17 @@ test('Windows config path uses only the named small ini and respects UTF-16 and 
     assert.throws(() => resolveWechatConfiguredRoot('MyDocument:0', context.documents), /SOURCE_CONFIG_INVALID/)
     const volume = parse(resolve(root)).root
     assert.equal(resolveWechatConfiguredRoot(volume, context.documents), join(volume, 'xwechat_files'))
+  })
+})
+
+test('macOS discovery enumerates only recognized version directories before account layouts', async () => {
+  await fixture(async (_root, original) => {
+    const context = { ...original, platform: 'darwin' as const }
+    const support = join(context.home, 'Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat')
+    await account(join(support, '2.0b4.0.9', 'mac-account'))
+    await account(join(support, 'unrelated', 'not-an-account-source'))
+    const result = await detectAccountDataSources(context)
+    assert.deepEqual(result.candidates.map((item) => item.accountDirectory), ['mac-account'])
   })
 })
 

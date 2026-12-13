@@ -4,7 +4,7 @@ import { isAbsolute, join } from 'node:path'
 import type { Readable } from 'node:stream'
 import { isLiteRuntimeFileFailure, isNativeReference } from '../../../../contracts/security/lite-startup.ts'
 import { runtimePreparationDiagnosticCode, runtimePreparationPhaseCode } from '../shared/diagnostic-code.ts'
-import { retryRuntimeFileAccess, runtimeFileFailureCode } from './runtime-startup.ts'
+import { engineExitCode, retryRuntimeFileAccess, runtimeFileFailureCode } from './runtime-startup.ts'
 import { nativeStartupDetail, STARTUP_DETAIL_ENV, type StartupObservation } from './startup-diagnostics.ts'
 
 export type RuntimeInitialization =
@@ -194,17 +194,20 @@ export function launchRuntimeWithExecutable(
   }
   signal.addEventListener('abort', cancel, { once: true })
   child.on('error', error => fail(new Error(runtimeFileFailureCode(error) ?? 'ENGINE_SPAWN_FAILED'), true))
-  child.once('exit', () => {
+  const exitFailureCode = (code: number | null, sig: NodeJS.Signals | null): string =>
+    !sig && (code === null || code === 0) ? 'ENGINE_STOPPED' : engineExitCode(code, sig)
+  child.once('exit', (code, sig) => {
     exited = true
     clearImmediate(settleReady)
     if (failure || signal.aborted) return
     events.exited()
-    drainExit = setTimeout(() => fail(new Error('ENGINE_STOPPED'), false, nativePhase ?? undefined), 250)
+    const errorCode = exitFailureCode(code, sig)
+    drainExit = setTimeout(() => fail(new Error(errorCode), false, nativePhase ?? undefined), 250)
   })
-  child.once('close', () => {
+  child.once('close', (code, sig) => {
     clearTimeout(finishChild)
     signal.removeEventListener('abort', cancel)
-    fail(new Error('ENGINE_STOPPED'), false, nativePhase ?? undefined)
+    fail(new Error(exitFailureCode(code, sig)), false, nativePhase ?? undefined)
   })
   boundedRuntimeLines(child.stderr, line => {
     const status = runtimeInitialization(line.trim())
