@@ -1,0 +1,210 @@
+name: Publish Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version to mirror from WeFlow-Builder (e.g. 1.5.1)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Publish as prerelease on WeFlow'
+        required: false
+        type: boolean
+        default: false
+      allow_partial:
+        description: 'Allow publishing when fewer than all 3 platforms are present'
+        required: false
+        type: boolean
+        default: false
+      notes:
+        description: 'Release notes body'
+        required: false
+        type: string
+        default: '修复了一些问题'
+permissions:
+  contents: write
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Mirror verified release from WeFlow-Builder
+        shell: python3 {0}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+          BUILDER_REPO: hicccc77/WeFlow-Builder
+          VERSION_INPUT: ${{ inputs.version }}
+          PRERELEASE_INPUT: ${{ inputs.prerelease }}
+          ALLOW_PARTIAL_INPUT: ${{ inputs.allow_partial }}
+          NOTES_INPUT: ${{ inputs.notes }}
+        run: |
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import re
+          import shutil
+          import subprocess
+          import tempfile
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          version = os.environ['VERSION_INPUT'].strip().removeprefix('v')
+          if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', version):
+              raise SystemExit(f'Invalid semantic version: {version!r}')
+          if any(int(v) > limit for v, limit in zip(version.split('.'), (255, 255, 65535))):
+              raise SystemExit(f'Version component out of range: {version!r}')
+
+          tag = f'v{version}'
+          builder_repo = os.environ['BUILDER_REPO']
+          target_repo = os.environ['TARGET_REPO']
+          target_sha = os.environ['TARGET_SHA']
+          prerelease = os.environ['PRERELEASE_INPUT'].strip().lower() == 'true'
+          allow_partial = os.environ['ALLOW_PARTIAL_INPUT'].strip().lower() == 'true'
+          notes = os.environ['NOTES_INPUT'].strip() or '修复了一些问题'
+
+          class TrustedRedirectHandler(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  parsed = urllib.parse.urlsplit(newurl)
+                  host = (parsed.hostname or '').lower()
+                  if parsed.scheme != 'https' or not (
+                      host == 'github.com'
+                      or host == 'api.github.com'
+                      or host.endswith('.githubusercontent.com')
+                  ):
+                      raise RuntimeError(f'Blocked redirect to untrusted host: {host}')
+                  return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+          opener = urllib.request.build_opener(TrustedRedirectHandler())
+
+          def http_get_bytes(url: str, *, accept: str = 'application/octet-stream') -> bytes:
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      'Accept': accept,
+                      'User-Agent': 'weflow-release-mirror',
+                  },
+              )
+              for attempt in range(4):
+                  try:
+                      with opener.open(req, timeout=180) as resp:
+                          return resp.read()
+                  except (urllib.error.HTTPError, urllib.error.URLError):
+                      if attempt == 3:
+                          raise
+                      time.sleep(2 ** attempt)
+              raise RuntimeError(f'Download failed: {url}')
+
+          def sha256_file(path: pathlib.Path) -> str:
+              digest = hashlib.sha256()
+              with path.open('rb') as fh:
+                  while True:
+                      chunk = fh.read(1024 * 1024)
+                      if not chunk:
+                          break
+                      digest.update(chunk)
+              return digest.hexdigest()
+
+          api_url = f'https://api.github.com/repos/{builder_repo}/releases/tags/{tag}'
+          release = json.loads(http_get_bytes(api_url, accept='application/vnd.github+json').decode('utf-8'))
+          if release.get('draft') is True:
+              raise SystemExit(f'Refusing to mirror draft release {builder_repo}@{tag}')
+
+          assets_by_name = {}
+          for item in release.get('assets', []):
+              name = item.get('name', '')
+              url = item.get('browser_download_url', '')
+              if name and url:
+                  assets_by_name[name] = url
+
+          expected_archives = [
+              f'WeFlow-Lite-{version}-x64-Setup.exe',
+              f'WeFlow-Lite-{version}-macos-arm64.zip',
+              f'WeFlow-Lite-{version}-linux-x64.tar.gz',
+          ]
+          if allow_partial:
+              archives = [name for name in expected_archives if name in assets_by_name]
+              if not archives:
+                  raise SystemExit(f'No matching release archives found in {builder_repo}@{tag}')
+          else:
+              missing = [name for name in expected_archives if name not in assets_by_name]
+              if missing:
+                  raise SystemExit(f'Missing expected platform archives in {builder_repo}@{tag}: {missing}')
+              archives = expected_archives
+
+          required_files = []
+          for archive_name in archives:
+              sha_name = f'{archive_name}.sha256'
+              if sha_name not in assets_by_name:
+                  raise SystemExit(f'Missing checksum file {sha_name} in {builder_repo}@{tag}')
+              required_files.extend([archive_name, sha_name])
+
+          download_prefix = f'https://github.com/{builder_repo}/releases/download/{tag}/'
+          work_dir = pathlib.Path(tempfile.mkdtemp(prefix='weflow-mirror-'))
+          try:
+              downloaded_paths = []
+              for name in required_files:
+                  url = assets_by_name[name]
+                  if not url.startswith(download_prefix):
+                      raise SystemExit(f'Unexpected asset URL for {name}: {url}')
+                  dest = work_dir / name
+                  dest.write_bytes(http_get_bytes(url))
+                  downloaded_paths.append(dest)
+                  print(f'Downloaded {name} ({dest.stat().st_size} bytes)')
+
+              for archive_name in archives:
+                  archive_path = work_dir / archive_name
+                  sha_text = (work_dir / f'{archive_name}.sha256').read_text(encoding='utf-8').strip()
+                  parts = sha_text.split()
+                  if len(parts) < 2 or not re.fullmatch(r'[0-9a-f]{64}', parts[0]) or parts[1] != archive_name:
+                      raise SystemExit(f'Invalid checksum line for {archive_name}: {sha_text!r}')
+                  actual_sha = sha256_file(archive_path)
+                  if actual_sha != parts[0]:
+                      raise SystemExit(f'SHA-256 mismatch for {archive_name}: expected {parts[0]}, got {actual_sha}')
+                  print(f'Verified {archive_name} sha256={actual_sha}')
+
+              notes_file = work_dir / 'notes.md'
+              notes_file.write_text(notes + '\n', encoding='utf-8')
+
+              exists = subprocess.run(
+                  ['gh', 'release', 'view', tag, '--repo', target_repo],
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              ).returncode == 0
+
+              file_args = [str(p) for p in downloaded_paths]
+              if exists:
+                  subprocess.run(
+                      ['gh', 'release', 'upload', tag, *file_args, '--repo', target_repo, '--clobber'],
+                      check=True,
+                  )
+                  subprocess.run(
+                      [
+                          'gh', 'release', 'edit', tag,
+                          '--repo', target_repo,
+                          '--title', f'WeFlow {version}',
+                          '--notes-file', str(notes_file),
+                          f'--prerelease={"true" if prerelease else "false"}',
+                      ],
+                      check=True,
+                  )
+              else:
+                  cmd = [
+                      'gh', 'release', 'create', tag, *file_args,
+                      '--repo', target_repo,
+                      '--target', target_sha,
+                      '--title', f'WeFlow {version}',
+                      '--notes-file', str(notes_file),
+                  ]
+                  if prerelease:
+                      cmd.append('--prerelease')
+                  subprocess.run(cmd, check=True)
+
+              print(f'Published {tag} ({len(archives)} platform archives) to {target_repo}')
+          finally:
+              shutil.rmtree(work_dir, ignore_errors=True)
