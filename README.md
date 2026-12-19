@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  面向 Windows x64 的全本地微信聊天记录导出与年度报告的桌面应用
+  面向 Windows x64、macOS Apple Silicon（arm64）与 Linux x64 的全本地微信聊天记录导出与年度报告桌面应用
 </p>
 
 <p align="center">
@@ -27,12 +27,15 @@ WeFlow（WeFlow-Lite）是一款全本地微信聊天记录浏览、导出与年
 - **年度报告与双人报告**：生成个人年度聊天统计报告与双人互动统计报告。
 - **全本地隐私保护**：数据解析与存储均留在本机，无需把聊天内容传给外部服务。
 
-## 下载与使用
+## 下载与更新
 
-1. 前往 [GitHub Releases](https://github.com/hicccc77/WeFlow/releases) 下载最新的 `WeFlow-Lite-*-x64.zip`。
-2. 解压到本地目录后运行 `WeFlow-Lite.exe`。
+1. 前往 [GitHub Releases](https://github.com/hicccc77/WeFlow/releases) 下载对应平台最新版本的安装包或归档文件：
+   - **Windows x64**（Windows 10 / 11）：`WeFlow-Lite-<version>-x64-Setup.exe`（运行安装程序安装或覆盖更新）
+   - **macOS Apple Silicon（arm64）**：`WeFlow-Lite-<version>-macos-arm64.zip`（解压后将 `WeFlow-Lite.app` 拖入应用程序目录）
+   - **Linux x64**：`WeFlow-Lite-<version>-linux-x64.tar.gz`（解压后运行目录内可执行文件）
+2. 每个平台制品均附带同名 `.sha256` 校验文件，下载后可核对 SHA-256。
 3. 首次使用时，保持电脑版微信处于登录状态，按界面引导连接账号并完成图片密钥获取。
-4. **系统要求**：Windows 10 / Windows 11（64 位 / x64）。
+4. 后续更新直接前往 [GitHub Releases](https://github.com/hicccc77/WeFlow/releases) 获取新版本覆盖安装或解压替换即可。
 
 ## 本地开发
 
