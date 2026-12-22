@@ -54,11 +54,18 @@ export function installIntegration(options: { ipc: IpcMain; userData: string; en
   options.ipc.handle(INTEGRATION_CHANNELS.cancelTask, async (_event, id: unknown) => { await manage(); return service.cancel(text(id, 36)) })
   options.ipc.handle(INTEGRATION_CHANNELS.deleteTask, async (_event, id: unknown) => { await manage(); return service.deleteTask(text(id, 36)) })
   return {
-    async start() {
-      try {
-        const saved = await service.status()
-        if (saved.enabled && !closing) { requireRuntime(); await server.listen(saved.port) }
-      } catch (error) { listenerError = error instanceof IntegrationError ? error.message : 'STORAGE_UNAVAILABLE' }
+    /** Opens the saved listener unless it is already open, so it can run again once a failed runtime recovers. */
+    start(): Promise<void> {
+      const work = changes.catch(() => undefined).then(async () => {
+        try {
+          const saved = await service.status()
+          if (!saved.enabled || closing || server.baseUrl) return
+          requireRuntime()
+          await server.listen(saved.port)
+          listenerError = undefined
+        } catch (error) { listenerError = error instanceof IntegrationError ? error.message : 'STORAGE_UNAVAILABLE' }
+      })
+      changes = work; return work
     },
     async stop() { closing = true; await changes.catch(() => undefined); await server.close() }
   }
