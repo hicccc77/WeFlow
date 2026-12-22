@@ -36,7 +36,8 @@ export class AvatarReader {
   constructor(fetchImage: AvatarFetch = fetch, now: () => number = Date.now) { this.fetchImage = fetchImage; this.now = now }
 
   read(value: unknown): Promise<string> {
-    const url = avatarUrl(value)
+    // WeChat stores many avatar URLs as http:, which would show the network whose avatars are viewed.
+    const url = avatarUrl(value).replace(/^http:/, 'https:')
     const cached = this.cache.get(url)
     if (cached && cached.expires > this.now()) {
       this.cache.delete(url)
