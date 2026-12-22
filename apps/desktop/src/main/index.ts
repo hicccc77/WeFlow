@@ -481,7 +481,10 @@ if (primaryInstance) app.whenReady().then(async () => {
   ipcMain.handle(IPC_CHANNELS.retryBackend, async event => {
     if (!isTrustedMainRendererEvent(event)) throw new Error('RUNTIME_SENDER_INVALID')
     if (blocksBusinessOperations()) throw new Error(JOINT_PROTECTION_ERROR)
-    return engine.start()
+    const status = await engine.start()
+    // The listener stays closed when the runtime was not ready at launch.
+    if (status.state === 'ready') void integration?.start()
+    return status
   })
 
   ipcMain.handle(WINDOW_CHROME_CHANNELS.control, (event, action: unknown, target: unknown) => {
