@@ -229,7 +229,9 @@ export class IntegrationService {
       this.check(this.application(id))
       const previous = this.state.tasks.find(task => task.applicationId === id && task.idempotencyKey === key)
       if (previous) { if (previous.fingerprint !== fingerprint) fail('IDEMPOTENCY_CONFLICT', 409); return publicTask(previous) }
-      if (this.state.tasks.length >= 100 || this.state.tasks.filter(task => !terminal(task)).length >= 16
+      // Finished tasks keep their slot until deleted, so waiting cannot clear this the way it clears TASK_LIMIT.
+      if (this.state.tasks.length >= 100) fail('TASK_HISTORY_FULL', 409)
+      if (this.state.tasks.filter(task => !terminal(task)).length >= 16
         || this.state.tasks.filter(task => task.applicationId === id && !terminal(task)).length >= 4) fail('TASK_LIMIT', 429)
       const task: StoredTask = { id: randomUUID(), applicationId: id, operation: op, input: parsed, idempotencyKey: key, fingerprint, state: 'queued', createdAt: this.now(), updatedAt: this.now() }
       this.state.tasks.push(task); await this.persist(); this.pump(); return publicTask(task)
@@ -315,10 +317,11 @@ export class IntegrationService {
     }
     await this.persist()
   }
-  async deleteTask(id: string): Promise<void> {
-    await this.cancel(id)
+  async deleteTask(id: string, owner?: string): Promise<void> {
+    await this.cancel(id, owner)
     if (this.running.has(id)) fail('TASK_STILL_STOPPING', 409)
-    const task = this.state.tasks.find(task => task.id === id)!
+    // Another delete can finish while cancel() is awaited.
+    const task = this.state.tasks.find(task => task.id === id) ?? fail('TASK_NOT_FOUND', 404)
     if (task.cleanupPending) fail('CANCELLATION_UNCONFIRMED', 409)
     await this.artifacts.remove(id)
     this.state.tasks = this.state.tasks.filter(task => task.id !== id); await this.persist()

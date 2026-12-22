@@ -112,7 +112,7 @@ export function IntegrationPage({ active }: { active: boolean }) {
     <details className="integration-card"><summary>接入说明与请求示例</summary><p>HTTP：{status?.baseUrl ?? `http://127.0.0.1:${port}`}/v1/capabilities</p><p>MCP：{status?.baseUrl ?? `http://127.0.0.1:${port}`}/mcp（Streamable HTTP）</p>
       <p>两种接入均使用请求头 Authorization: Bearer &lt;应用凭据&gt;。凭据不放在 URL 中。MCP 客户端完成初始化后即可发现已授权且当前可用的工具。</p>
       <pre>{`POST /v1/tasks\n{\n  "operation": "messages.list",\n  "input": { "conversationId": "会话 ID", "limit": 50 },\n  "idempotencyKey": "first-sync-page-1"\n}`}</pre>
-      <p>用返回的 id 查询 GET /v1/tasks/&#123;id&#125;，完成后读取 /result。取消使用 POST /cancel。导出操作名为 exports.start，参数包括 conversationIds、format 和 media；导出结果返回文件列表，通过 /files/&#123;文件 id&#125; 下载。</p>
+      <p>用返回的 id 查询 GET /v1/tasks/&#123;id&#125;，完成后读取 /result。取消使用 POST /cancel。任务总数达到 100 时提交会返回 TASK_HISTORY_FULL，读完结果后用 DELETE /v1/tasks/&#123;id&#125; 清理。导出操作名为 exports.start，参数包括 conversationIds、format 和 media；导出结果返回文件列表，通过 /files/&#123;文件 id&#125; 下载。</p>
       <p>相同幂等键复用同一个任务。任务结果在重启后保留；重启时未完成的任务标为中断，不自动重复导出。撤销授权会拒绝继续访问，已下载到其他应用的数据无法收回。</p></details>
     <div className="integration-section-title"><h2>后台任务</h2><span className="integration-muted">最多保留 100 个任务，清理会删除其导出文件与幂等记录</span></div>
     {!status?.tasks.length && <p className="integration-muted">接入应用创建的查询与导出任务会显示在这里。</p>}
