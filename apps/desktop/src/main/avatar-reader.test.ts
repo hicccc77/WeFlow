@@ -49,6 +49,20 @@ test('avatar requests coalesce and cache successful image bytes', async () => {
   assert.equal(calls, 1)
 })
 
+test('an avatar stored as http is requested over https only and shares the https cache entry', async () => {
+  const calls: string[] = []
+  const reader = new AvatarReader(async url => { calls.push(url); return new Response(png, { headers: { 'content-type': 'image/png' } }) })
+  const image = await reader.read('http://wx.qlogo.cn/mmhead/a/132')
+  assert.equal(await reader.read('HTTP://WX.QLOGO.CN/mmhead/a/132'), image)
+  assert.equal(await reader.read('https://wx.qlogo.cn/mmhead/a/132'), image)
+  assert.deepEqual(calls, ['https://wx.qlogo.cn/mmhead/a/132'])
+
+  const redirected: string[] = []
+  const downgrading = new AvatarReader(async url => { redirected.push(url); return new Response(null, { status: 302, headers: { location: 'http://wx.qlogo.cn/plain' } }) })
+  await assert.rejects(downgrading.read('http://wx.qlogo.cn/start'), /AVATAR_REDIRECT_INVALID/)
+  assert.deepEqual(redirected, ['https://wx.qlogo.cn/start'])
+})
+
 test('avatar misses are cached and oversized or active image payloads are rejected', async () => {
   for (const response of [new Response('<svg/>', { headers: { 'content-type': 'image/svg+xml' } }), new Response(new Uint8Array(256 * 1024 + 1), { headers: { 'content-type': 'image/png' } })]) {
     let calls = 0
@@ -75,12 +89,12 @@ test('avatar CDN redirects are followed only after validating each destination',
   const calls: string[] = []
   const reader = new AvatarReader(async url => {
     calls.push(url)
-    return url === 'http://wx.qlogo.cn/start'
+    return url === 'https://wx.qlogo.cn/start'
       ? new Response(null, { status: 302, headers: { location: 'https://thirdwx.qlogo.cn/avatar' } })
       : new Response(png, { headers: { 'content-type': 'image/png' } })
   })
-  assert.match(await reader.read('http://wx.qlogo.cn/start'), /^data:image\/png;base64,/)
-  assert.deepEqual(calls, ['http://wx.qlogo.cn/start', 'https://thirdwx.qlogo.cn/avatar'])
+  assert.match(await reader.read('https://wx.qlogo.cn/start'), /^data:image\/png;base64,/)
+  assert.deepEqual(calls, ['https://wx.qlogo.cn/start', 'https://thirdwx.qlogo.cn/avatar'])
   for (const location of ['http://127.0.0.1/private', 'https://wx.qlogo.cn.evil.test/a', 'file:///private', 'https://user:password@wx.qlogo.cn/a', 'http://wx.qlogo.cn/downgrade']) {
     let requests = 0
     const restricted = new AvatarReader(async () => { requests++; return new Response(null, { status: 302, headers: { location } }) })
