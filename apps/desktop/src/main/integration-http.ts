@@ -92,6 +92,7 @@ export class IntegrationHttpServer {
         if (request.method === 'GET' && match[3]) { await this.download(id, match[1], match[3], response); return }
         if (request.method === 'GET' && (!match[2] || match[2] === 'result')) value = await this.service.task(id, match[1], match[2] === 'result')
         else if (request.method === 'POST' && match[2] === 'cancel') { await this.service.cancel(match[1], id); value = { cancellationRequested: true } }
+        else if (request.method === 'DELETE' && !match[2]) { await this.service.deleteTask(match[1], id); value = { deleted: true } }
         else fail('METHOD_NOT_ALLOWED', 405)
       }
       ;(await this.service.admission(id))()
@@ -176,15 +177,17 @@ export class IntegrationHttpServer {
         }))
         const background = { type: 'object', properties: { operation: { type: 'string', enum: capabilities.map(item => item.operation) }, input: { type: 'object' }, idempotencyKey: { type: 'string', minLength: 1, maxLength: 128 } }, required: ['operation', 'input', 'idempotencyKey'], additionalProperties: false }
         reply({ tools: [...tools, { name: 'query_start', description: 'Start a background read or export. Reuse the idempotencyKey for retries.', inputSchema: background },
-          ...['task_get', 'task_result', 'task_cancel'].map(name => ({ name, description: name === 'task_cancel' ? 'Request cancellation of your task.' : 'Read your persistent task or its completed result.', inputSchema: taskSchema }))] }); return
+          ...['task_get', 'task_result', 'task_cancel'].map(name => ({ name, description: name === 'task_cancel' ? 'Request cancellation of your task.' : 'Read your persistent task or its completed result.', inputSchema: taskSchema })),
+          { name: 'task_delete', description: 'Delete your task with its result, exported files and idempotency record. An unfinished task is canceled first; retry on TASK_STILL_STOPPING. Use this when query_start returns TASK_HISTORY_FULL.', inputSchema: taskSchema, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false } }] }); return
       }
       if (input.method !== 'tools/call') { error(-32601, 'Method not found'); return }
       const params = closed(input.params, ['name', 'arguments', '_meta']), name = text(params.name, 64), args = params.arguments ?? {}
       let result: unknown
       if (name === 'query_start') result = await this.service.submit(id, args)
-      else if (['task_get', 'task_result', 'task_cancel'].includes(name)) {
+      else if (['task_get', 'task_result', 'task_cancel', 'task_delete'].includes(name)) {
         const task = text(closed(args, ['taskId']).taskId, 36)
         if (name === 'task_cancel') { await this.service.cancel(task, id); result = { cancellationRequested: true } }
+        else if (name === 'task_delete') { await this.service.deleteTask(task, id); result = { deleted: true } }
         else result = await this.service.task(id, task, name === 'task_result')
       } else result = await this.service.query(id, name.replaceAll('_', '.'), args)
       ;(await this.service.admission(id))()

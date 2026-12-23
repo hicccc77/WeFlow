@@ -59,12 +59,17 @@ export class IntegrationArtifacts {
       return file
     } catch (error) { await file.close(); throw error }
   }
-  async remove(id: string): Promise<void> {
+  async remove(id: string, check?: () => void): Promise<void> {
     const root = this.task(id)
-    try { await ordinaryPath(root, true) } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error }
+    try { await ordinaryPath(root, true) } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      check?.()
+      return
+    }
     // Fully enumerate and verify ownership/no links before any recursive removal.
     await this.list(id)
     if (resolve(root, '..') !== resolve(this.root)) fail('EXPORT_PATH_INVALID', 503)
+    check?.()
     await rm(root, { recursive: true })
   }
 }

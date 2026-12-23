@@ -264,6 +264,81 @@ test('export receipts expose owned files, preserve partial status, and enforce r
   await assert.rejects(lstat(join(f.root, 'exports', job.id)), { code: 'ENOENT' })
 })
 
+test('concurrent deletes reclaim an export once and report the missing task to the second caller', async t => {
+  const f = await fixture(t), owner = f.app.application.id, job = await f.service.submit(owner, exportRequest())
+  assert.equal((await finished(f.service, job.id)).state, 'completed')
+  const directory = join(f.root, 'exports', job.id)
+  assert.equal(await readFile(join(directory, 'synthetic.txt'), 'utf8'), payload)
+  const results = await Promise.allSettled([f.service.deleteTask(job.id, owner), f.service.deleteTask(job.id, owner)])
+  await assert.rejects(lstat(directory), { code: 'ENOENT' })
+  assert.deepEqual((await f.service.status()).tasks, [])
+  assert.deepEqual(results.map(result => result.status === 'fulfilled' ? 'deleted' : result.reason.message).sort(), ['TASK_NOT_FOUND', 'deleted'])
+})
+
+for (const action of ['delete', 'cancel'] as const) {
+  test(`a locked account cannot ${action} a running task over HTTP`, async t => {
+    const f = await serverFixture(t), gate = latch(); f.backend.queryGate = () => gate.promise
+    const job = await f.service.submit(f.app.application.id, queryRequest())
+    let response: HttpResult
+    try {
+      await until(() => f.backend.queryEntered)
+      f.backend.locked = true
+      const path = `/v1/tasks/${job.id}`
+      response = action === 'delete' ? await call(f.url, f.app.token, path, undefined, {}, 'DELETE') : await call(f.url, f.app.token, `${path}/cancel`, {})
+    } finally { f.backend.locked = false; gate.release() }
+    assert.equal((await finished(f.service, job.id)).state, 'completed')
+    assert.equal(response.status, 423); assert.equal(response.json.error.code, 'APPLICATION_LOCKED')
+  })
+}
+
+test('native revocation denies owner deletion while desktop cleanup remains available', async t => {
+  const f = await fixture(t), owner = f.app.application.id, job = await f.service.submit(owner, exportRequest())
+  assert.equal((await finished(f.service, job.id)).state, 'completed')
+  await f.backend.revoke(owner)
+  const directory = join(f.root, 'exports', job.id)
+  await assert.rejects(f.service.deleteTask(job.id, owner), code('AUTHORIZATION_REVOKED'))
+  assert.equal(await readFile(join(directory, 'synthetic.txt'), 'utf8'), payload)
+  assert.equal((await f.service.status()).tasks[0].id, job.id)
+  await Promise.all([
+    f.service.deleteTask(job.id),
+    assert.rejects(f.service.deleteTask(job.id, owner), code('AUTHORIZATION_REVOKED'))
+  ])
+  await assert.rejects(lstat(directory), { code: 'ENOENT' })
+})
+
+test('a failed file check preserves the task and allows a later HTTP delete', async t => {
+  const f = await serverFixture(t), job = await f.service.submit(f.app.application.id, exportRequest())
+  assert.equal((await finished(f.service, job.id)).state, 'completed')
+  const directory = join(f.root, 'exports', job.id), link = join(directory, 'forbidden-junction')
+  const remove = () => call(f.url, f.app.token, `/v1/tasks/${job.id}`, undefined, {}, 'DELETE')
+  await symlink(f.root, link, process.platform === 'win32' ? 'junction' : 'dir')
+  try {
+    const denied = await remove()
+    assert.equal(denied.status, 503); assert.equal(denied.json.error.code, 'EXPORT_PATH_INVALID')
+    assert.equal(await readFile(join(directory, 'synthetic.txt'), 'utf8'), payload)
+    assert.equal((await f.service.status()).tasks[0].id, job.id)
+  } finally { await unlink(link) }
+  assert.deepEqual((await remove()).json, { deleted: true })
+  await assert.rejects(lstat(directory), { code: 'ENOENT' })
+})
+
+for (const change of ['expiry', 'account switch'] as const) {
+  test(`${change} during export validation preserves the file and task`, async t => {
+    const f = await fixture(t), owner = f.app.application.id, job = await f.service.submit(owner, exportRequest())
+    assert.equal((await finished(f.service, job.id)).state, 'completed')
+    const path = join(f.root, 'exports', job.id, 'synthetic.txt')
+    assert.equal(await readFile(path, 'utf8'), payload)
+    const denied = assert.rejects(f.service.deleteTask(job.id, owner), code(change === 'expiry' ? 'AUTHORIZATION_REVOKED' : 'ACCOUNT_CONTEXT_CHANGED'))
+    // Let admission finish and the asynchronous path checks start in this turn.
+    await new Promise<void>(resolve => setImmediate(resolve))
+    if (change === 'expiry') f.clock.now = f.app.application.expiresAt
+    else f.backend.epoch++
+    await denied
+    assert.equal(await readFile(path, 'utf8'), payload)
+    assert.equal((await f.service.status()).tasks[0].id, job.id)
+  })
+}
+
 test('revoke while native export starts retains its identity and confirms cancellation before cleanup', async t => {
   const f = await fixture(t), gate = latch(); f.backend.exportGate = () => gate.promise
   const job = await f.service.submit(f.app.application.id, exportRequest())
@@ -401,6 +476,66 @@ test('real loopback HTTP export lifecycle supports receipt, polling, result, and
   assert.equal((await call(f.url, another.token, path)).status, 404)
   await f.service.revoke(f.app.application.id)
   assert.equal((await call(f.url, f.app.token, path)).status, 401)
+})
+
+test('a full task history is reported apart from the concurrency limit and its owner can clear it over HTTP', async t => {
+  const f = await serverFixture(t), token = f.app.token, id = f.app.application.id
+  const exported = await f.service.submit(id, exportRequest())
+  assert.equal((await finished(f.service, exported.id)).state, 'completed')
+  for (let index = 1; index < 100; index++) await finished(f.service, (await f.service.submit(id, queryRequest(`synthetic-${index}`))).id)
+
+  const full = await call(f.url, token, '/v1/tasks', queryRequest('synthetic-overflow'))
+  assert.equal(full.status, 409); assert.equal(full.json.error.code, 'TASK_HISTORY_FULL')
+  assert.equal(full.headers['retry-after'], undefined)
+
+  const path = `/v1/tasks/${exported.id}`, another = await f.service.create(draft(f.clock.now))
+  assert.equal((await call(f.url, another.token, path, undefined, {}, 'DELETE')).status, 404)
+  assert.equal((await call(f.url, token, `${path}/result`, undefined, {}, 'DELETE')).status, 405)
+  assert.equal((await call(f.url, token, `${path}/result`)).status, 200)
+
+  await until(async () => {
+    const deleted = await call(f.url, token, path, undefined, {}, 'DELETE')
+    if (deleted.status === 409 && deleted.json.error.code === 'TASK_STILL_STOPPING') return false
+    assert.equal(deleted.status, 200); assert.deepEqual(deleted.json, { deleted: true }); return true
+  })
+  await assert.rejects(lstat(join(f.root, 'exports', exported.id)), { code: 'ENOENT' })
+  assert.equal((await call(f.url, token, path)).status, 404)
+  assert.equal((await call(f.url, token, '/v1/tasks', queryRequest('synthetic-overflow'))).status, 202)
+})
+
+test('too many unfinished tasks stay a retryable limit', async t => {
+  const f = await serverFixture(t), gate = latch(); f.backend.queryGate = () => gate.promise
+  try {
+    for (let index = 0; index < 4; index++) await f.service.submit(f.app.application.id, queryRequest(`synthetic-${index}`))
+    const limited = await call(f.url, f.app.token, '/v1/tasks', queryRequest('synthetic-overflow'))
+    assert.equal(limited.status, 429); assert.equal(limited.json.error.code, 'TASK_LIMIT')
+    assert.equal(limited.headers['retry-after'], '5')
+  } finally { gate.release() }
+})
+
+test('MCP clients can delete their own finished task and no one else\'s', async t => {
+  const f = await serverFixture(t), job = await f.service.submit(f.app.application.id, queryRequest())
+  assert.equal((await finished(f.service, job.id)).state, 'completed')
+  const another = await f.service.create(draft(f.clock.now))
+  const connect = async (token: string) => {
+    const accept = { accept: 'application/json, text/event-stream' }
+    const initialized = await call(f.url, token, '/mcp', { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'synthetic-client', version: '1' } } }, accept)
+    const headers = { ...accept, 'mcp-session-id': String(initialized.headers['mcp-session-id']), 'mcp-protocol-version': '2025-11-25' }
+    await call(f.url, token, '/mcp', { jsonrpc: '2.0', method: 'notifications/initialized' }, headers)
+    return (method: string, params: unknown) => call(f.url, token, '/mcp', { jsonrpc: '2.0', id: 2, method, params }, headers)
+  }
+  const owner = await connect(f.app.token), stranger = await connect(another.token)
+  const remove = { name: 'task_delete', arguments: { taskId: job.id } }
+  const listed = await owner('tools/list', {})
+  assert.equal(listed.json.result.tools.find((tool: { name: string }) => tool.name === 'task_delete').annotations.destructiveHint, true)
+  const denied = await stranger('tools/call', remove)
+  assert.equal(denied.json.result.isError, true); assert.equal(denied.json.result.content[0].text, 'TASK_NOT_FOUND')
+  await until(async () => {
+    const { result } = (await owner('tools/call', remove)).json
+    if (result.isError && result.content[0].text === 'TASK_STILL_STOPPING') return false
+    assert.deepEqual(result.structuredContent, { deleted: true }); return true
+  })
+  assert.equal((await f.service.status()).tasks.length, 0)
 })
 
 test('MCP initialization, discovery, tool calls, session isolation, and protocol checks use the live HTTP transport', async t => {

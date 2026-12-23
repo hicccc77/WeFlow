@@ -229,7 +229,9 @@ export class IntegrationService {
       this.check(this.application(id))
       const previous = this.state.tasks.find(task => task.applicationId === id && task.idempotencyKey === key)
       if (previous) { if (previous.fingerprint !== fingerprint) fail('IDEMPOTENCY_CONFLICT', 409); return publicTask(previous) }
-      if (this.state.tasks.length >= 100 || this.state.tasks.filter(task => !terminal(task)).length >= 16
+      // Finished tasks keep their slot until deleted, so waiting cannot clear this the way it clears TASK_LIMIT.
+      if (this.state.tasks.length >= 100) fail('TASK_HISTORY_FULL', 409)
+      if (this.state.tasks.filter(task => !terminal(task)).length >= 16
         || this.state.tasks.filter(task => task.applicationId === id && !terminal(task)).length >= 4) fail('TASK_LIMIT', 429)
       const task: StoredTask = { id: randomUUID(), applicationId: id, operation: op, input: parsed, idempotencyKey: key, fingerprint, state: 'queued', createdAt: this.now(), updatedAt: this.now() }
       this.state.tasks.push(task); await this.persist(); this.pump(); return publicTask(task)
@@ -304,24 +306,32 @@ export class IntegrationService {
     if (!['completed', 'partial'].includes(task.state)) fail('RESULT_NOT_READY', 409)
     return structuredClone(task.result)
   }
-  async cancel(taskId: string, owner?: string): Promise<void> {
-    await this.initialize()
-    const task = owner ? this.owned(owner, taskId) : this.state.tasks.find(task => task.id === taskId) ?? fail('TASK_NOT_FOUND', 404)
-    this.controllers.get(task.id)?.abort()
-    if (task.state === 'queued') { task.state = 'canceled'; task.updatedAt = this.now() }
-    if (!this.running.has(task.id) && task.cleanupPending && task.nativeId) {
-      if (!await this.backend.cancelExport(task.nativeId)) fail('CANCELLATION_UNCONFIRMED', 409)
-      task.cleanupPending = false
-    }
-    await this.persist()
+  cancel(id: string, owner?: string): Promise<void> {
+    return this.stopTask(id, owner, 'cancel')
   }
-  async deleteTask(id: string): Promise<void> {
-    await this.cancel(id)
-    if (this.running.has(id)) fail('TASK_STILL_STOPPING', 409)
-    const task = this.state.tasks.find(task => task.id === id)!
-    if (task.cleanupPending) fail('CANCELLATION_UNCONFIRMED', 409)
-    await this.artifacts.remove(id)
-    this.state.tasks = this.state.tasks.filter(task => task.id !== id); await this.persist()
+  deleteTask(id: string, owner?: string): Promise<void> {
+    return this.stopTask(id, owner, 'delete')
+  }
+  private async stopTask(id: string, owner: string | undefined, action: 'cancel' | 'delete'): Promise<void> {
+    await this.initialize()
+    // Desktop management can clean up after revocation. Bind each client request to its account before waiting.
+    const check = owner === undefined ? undefined : await this.admission(owner)
+    return this.serial(async () => {
+      check?.()
+      const task = owner === undefined ? this.state.tasks.find(task => task.id === id) ?? fail('TASK_NOT_FOUND', 404) : this.owned(owner, id)
+      this.controllers.get(id)?.abort()
+      if (task.state === 'queued') { task.state = 'canceled'; task.updatedAt = this.now() }
+      if (!this.running.has(id) && task.cleanupPending && task.nativeId) {
+        if (!await this.backend.cancelExport(task.nativeId)) fail('CANCELLATION_UNCONFIRMED', 409)
+        task.cleanupPending = false
+      }
+      await this.persist()
+      if (action === 'cancel') return
+      if (this.running.has(id)) fail('TASK_STILL_STOPPING', 409)
+      if (task.cleanupPending) fail('CANCELLATION_UNCONFIRMED', 409)
+      await this.artifacts.remove(id, check)
+      this.state.tasks = this.state.tasks.filter(task => task.id !== id); await this.persist()
+    })
   }
   async file(id: string, taskId: string, artifactId: string) {
     const task = this.owned(id, taskId), check = await this.admission(id); check()
