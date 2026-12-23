@@ -264,6 +264,81 @@ test('export receipts expose owned files, preserve partial status, and enforce r
   await assert.rejects(lstat(join(f.root, 'exports', job.id)), { code: 'ENOENT' })
 })
 
+test('concurrent deletes reclaim an export once and report the missing task to the second caller', async t => {
+  const f = await fixture(t), owner = f.app.application.id, job = await f.service.submit(owner, exportRequest())
+  assert.equal((await finished(f.service, job.id)).state, 'completed')
+  const directory = join(f.root, 'exports', job.id)
+  assert.equal(await readFile(join(directory, 'synthetic.txt'), 'utf8'), payload)
+  const results = await Promise.allSettled([f.service.deleteTask(job.id, owner), f.service.deleteTask(job.id, owner)])
+  await assert.rejects(lstat(directory), { code: 'ENOENT' })
+  assert.deepEqual((await f.service.status()).tasks, [])
+  assert.deepEqual(results.map(result => result.status === 'fulfilled' ? 'deleted' : result.reason.message).sort(), ['TASK_NOT_FOUND', 'deleted'])
+})
+
+for (const action of ['delete', 'cancel'] as const) {
+  test(`a locked account cannot ${action} a running task over HTTP`, async t => {
+    const f = await serverFixture(t), gate = latch(); f.backend.queryGate = () => gate.promise
+    const job = await f.service.submit(f.app.application.id, queryRequest())
+    let response: HttpResult
+    try {
+      await until(() => f.backend.queryEntered)
+      f.backend.locked = true
+      const path = `/v1/tasks/${job.id}`
+      response = action === 'delete' ? await call(f.url, f.app.token, path, undefined, {}, 'DELETE') : await call(f.url, f.app.token, `${path}/cancel`, {})
+    } finally { f.backend.locked = false; gate.release() }
+    assert.equal((await finished(f.service, job.id)).state, 'completed')
+    assert.equal(response.status, 423); assert.equal(response.json.error.code, 'APPLICATION_LOCKED')
+  })
+}
+
+test('native revocation denies owner deletion while desktop cleanup remains available', async t => {
+  const f = await fixture(t), owner = f.app.application.id, job = await f.service.submit(owner, exportRequest())
+  assert.equal((await finished(f.service, job.id)).state, 'completed')
+  await f.backend.revoke(owner)
+  const directory = join(f.root, 'exports', job.id)
+  await assert.rejects(f.service.deleteTask(job.id, owner), code('AUTHORIZATION_REVOKED'))
+  assert.equal(await readFile(join(directory, 'synthetic.txt'), 'utf8'), payload)
+  assert.equal((await f.service.status()).tasks[0].id, job.id)
+  await Promise.all([
+    f.service.deleteTask(job.id),
+    assert.rejects(f.service.deleteTask(job.id, owner), code('AUTHORIZATION_REVOKED'))
+  ])
+  await assert.rejects(lstat(directory), { code: 'ENOENT' })
+})
+
+test('a failed file check preserves the task and allows a later HTTP delete', async t => {
+  const f = await serverFixture(t), job = await f.service.submit(f.app.application.id, exportRequest())
+  assert.equal((await finished(f.service, job.id)).state, 'completed')
+  const directory = join(f.root, 'exports', job.id), link = join(directory, 'forbidden-junction')
+  const remove = () => call(f.url, f.app.token, `/v1/tasks/${job.id}`, undefined, {}, 'DELETE')
+  await symlink(f.root, link, process.platform === 'win32' ? 'junction' : 'dir')
+  try {
+    const denied = await remove()
+    assert.equal(denied.status, 503); assert.equal(denied.json.error.code, 'EXPORT_PATH_INVALID')
+    assert.equal(await readFile(join(directory, 'synthetic.txt'), 'utf8'), payload)
+    assert.equal((await f.service.status()).tasks[0].id, job.id)
+  } finally { await unlink(link) }
+  assert.deepEqual((await remove()).json, { deleted: true })
+  await assert.rejects(lstat(directory), { code: 'ENOENT' })
+})
+
+for (const change of ['expiry', 'account switch'] as const) {
+  test(`${change} during export validation preserves the file and task`, async t => {
+    const f = await fixture(t), owner = f.app.application.id, job = await f.service.submit(owner, exportRequest())
+    assert.equal((await finished(f.service, job.id)).state, 'completed')
+    const path = join(f.root, 'exports', job.id, 'synthetic.txt')
+    assert.equal(await readFile(path, 'utf8'), payload)
+    const denied = assert.rejects(f.service.deleteTask(job.id, owner), code(change === 'expiry' ? 'AUTHORIZATION_REVOKED' : 'ACCOUNT_CONTEXT_CHANGED'))
+    // Let admission finish and the asynchronous path checks start in this turn.
+    await new Promise<void>(resolve => setImmediate(resolve))
+    if (change === 'expiry') f.clock.now = f.app.application.expiresAt
+    else f.backend.epoch++
+    await denied
+    assert.equal(await readFile(path, 'utf8'), payload)
+    assert.equal((await f.service.status()).tasks[0].id, job.id)
+  })
+}
+
 test('revoke while native export starts retains its identity and confirms cancellation before cleanup', async t => {
   const f = await fixture(t), gate = latch(); f.backend.exportGate = () => gate.promise
   const job = await f.service.submit(f.app.application.id, exportRequest())
