@@ -25,7 +25,7 @@ import { randomBytes } from 'node:crypto'
 import { isAbsolute, resolve } from 'node:path'
 import { app } from 'electron'
 import { prepareRuntimeEnvironment, runtimeEnvironment } from './runtime-config'
-import { engineExitCode, engineExitDiagnostic, engineSpawnFailureCode, engineStartupStderr, LITE_NATIVE_LAUNCHER, LITE_RUNTIME_STARTUP_TIMEOUT, packagedHostEnvironment, recoverableRuntimeSetup, runtimeFileFailureCode, runtimePreparationCode, runtimeStartupError } from './runtime-startup'
+import { engineExitCode, engineExitDiagnostic, engineSpawnFailureCode, engineStartupStderr, LITE_NATIVE_LAUNCHER, LITE_RUNTIME_STARTUP_BUDGET_MS, LITE_RUNTIME_STARTUP_TIMEOUT, packagedHostEnvironment, recoverableRuntimeSetup, runtimeFileFailureCode, runtimePreparationCode, runtimeStartupError } from './runtime-startup'
 import { observeStartupAttempt, STARTUP_DETAIL_ENV, type StartupObservation } from './startup-diagnostics'
 import { EngineClientFrame, EngineServerFrame } from '@weflow-lite/protocol/alpha/transport/v1/desktop_engine'
 import type { ExportConversationResponse, GetCapabilitiesResponse } from '@weflow-lite/protocol/alpha/engine/v1/engine'
@@ -44,7 +44,6 @@ import {
 // wait). A cold boot with on-access scanning can exceed the 5 s request default;
 // an Engine that fails still exits and is reported at once.
 const ENGINE_STARTUP_TIMEOUT_MS = 180_000
-const LITE_STARTUP_BUDGET_MS = 240_000
 // Account open/discovery/key-import runs SQLCipher key derivation and busy-wait
 // inside data-host; give it a real budget so cold disks or WeChat WAL locks
 // never trigger a 5 s timeout and wedge EngineRequestQueue for 240 s.
@@ -142,7 +141,7 @@ export class EngineClient {
     const timer = this.pinnedRuntime ? undefined : setTimeout(
       () => {
         if (!this.protectionFailureCode) controller.abort(new Error(LITE_RUNTIME_STARTUP_TIMEOUT))
-      }, LITE_STARTUP_BUDGET_MS
+      }, LITE_RUNTIME_STARTUP_BUDGET_MS
     )
     this.startupAbort = controller
     const startup = observeStartupAttempt(this.diagnosticEvent, ++this.startupAttempt, controller.signal, undefined,

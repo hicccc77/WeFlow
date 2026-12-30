@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { developmentEnginePath, engineErrorLineCode, engineExitCode, engineExitDiagnostic, engineSpawnFailureCode, packagedHostEnvironment, recoverableRuntimeSetup, retryRuntimeFileAccess, runtimeFailureCode, runtimeFileFailureCode, runtimePreparationCode, runtimeStartupError } from './runtime-startup.ts'
+import { developmentEnginePath, engineErrorLineCode, engineExitCode, engineExitDiagnostic, engineSpawnFailureCode, LITE_RUNTIME_STARTUP_BUDGET_MS, packagedHostEnvironment, recoverableRuntimeSetup, retryRuntimeFileAccess, runtimeFailureCode, runtimeFileFailureCode, runtimePreparationCode, runtimeStartupError } from './runtime-startup.ts'
 import { diagnosticEvent } from './diagnostic-event.ts'
 import { isProtectionFailure, JOINT_PROTECTION_ERROR } from './joint-protection.ts'
 
@@ -36,6 +36,10 @@ test('early Engine exit retains the complete closed error code and exit stage', 
 test('known setup errors keep the UI available while integrity and transport failures stay terminal', () => {
   for (const code of ['NATIVE_VAULT_KEY_PROVIDER_INVALID', 'RUNTIME_DATA_DIR_FULL', 'RUNTIME_DATA_DIR_UNWRITABLE', 'LITE_RUNTIME_STARTUP_TIMEOUT']) assert.ok(recoverableRuntimeSetup(code))
   for (const code of [undefined, JOINT_PROTECTION_ERROR, 'ENGINE_TRANSPORT_EOF', 'OTHER']) assert.equal(recoverableRuntimeSetup(code), false)
+})
+
+test('Lite startup watchdog leaves time for protected runtime preflight', () => {
+  assert.equal(LITE_RUNTIME_STARTUP_BUDGET_MS, 45 * 60 * 1000)
 })
 
 test('missing and inaccessible runtime files keep distinct support codes without guessing a security vendor', () => {
