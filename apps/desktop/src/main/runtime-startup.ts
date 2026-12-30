@@ -7,6 +7,13 @@ import { diagnosticNumber, registeredDiagnosticCode } from '../shared/diagnostic
 export const LITE_NATIVE_LAUNCHER = process.platform === 'win32' ? 'weflow-lite-launch.exe' : 'weflow-lite-launch'
 export const LITE_RUNTIME_STARTUP_TIMEOUT = 'LITE_RUNTIME_STARTUP_TIMEOUT'
 
+// The packaged runtime can spend tens of minutes in protected preflight on
+// Windows x64 before it publishes its watch-ready frame. Reports show valid
+// installations progressing at roughly 100-125 KiB/s through the host check.
+// Keep this watchdog separate from the Engine hello timeout so a live runtime
+// is not killed before it gets a chance to finish.
+export const LITE_RUNTIME_STARTUP_BUDGET_MS = 45 * 60 * 1000
+
 const runtimeFailureIds = new Set([
   '557119380130437', '167901501881615', '909881588869998', '238445268715653', '629516520032776',
   '829668204692402', '940867693505835', '268414538656215', '461913749389940', '298958267345728',

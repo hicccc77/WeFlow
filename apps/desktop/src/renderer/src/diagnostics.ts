@@ -511,7 +511,7 @@ const CATALOG: Record<string, Diagnosis> = {
   },
   LITE_RUNTIME_STARTUP_TIMEOUT: {
     title: '连接服务启动超时',
-    cause: '组件释放、校验和启动共用的 240 秒时间已用完。',
+    cause: '组件释放、校验和启动共用的启动时间预算已用完。',
     action: '点击“重试启动连接服务”。如果仍超时，请导出日志。'
   },
   LITE_RUNTIME_COMPONENT_REJECTED: {
