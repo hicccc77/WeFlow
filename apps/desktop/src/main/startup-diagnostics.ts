@@ -1,6 +1,6 @@
 import { registeredDiagnosticCode } from '../shared/diagnostic-code.ts'
 import type { DiagnosticEvent } from './diagnostic-event.ts'
-import { LITE_RUNTIME_STARTUP_TIMEOUT, specificStartupRejection } from './runtime-startup.ts'
+import { LITE_RUNTIME_STARTUP_TIMEOUT, LITE_STARTUP_BUDGET_MS, specificStartupRejection } from './runtime-startup.ts'
 
 export const MAIN_STARTUP_TIMINGS = [
   'startup_attempt', 'startup_runtime_verify', 'startup_runtime_prepare',
@@ -13,7 +13,7 @@ export const DATA_HOST_STARTUP_TIMINGS = [
   'startup_data_host_parent', 'startup_data_host_inventory', 'startup_data_host_dependency',
   'startup_data_host_runtime', 'startup_data_host_load', 'startup_data_host_request_gate'
 ] as const
-export const MAX_STARTUP_TIMING_MS = 600_000
+export const MAX_STARTUP_TIMING_MS = Math.max(600_000, LITE_STARTUP_BUDGET_MS)
 export const STARTUP_DETAIL_ENV = 'ALPHA_LITE_STARTUP_DETAIL'
 const detailOperations = {
   runtime: new Set([

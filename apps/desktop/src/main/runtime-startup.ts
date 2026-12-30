@@ -7,6 +7,14 @@ import { diagnosticNumber, registeredDiagnosticCode } from '../shared/diagnostic
 export const LITE_NATIVE_LAUNCHER = process.platform === 'win32' ? 'weflow-lite-launch.exe' : 'weflow-lite-launch'
 export const LITE_RUNTIME_STARTUP_TIMEOUT = 'LITE_RUNTIME_STARTUP_TIMEOUT'
 
+// Some Windows x64 builds spend tens of minutes verifying the host before ACK.
+// Keep the shorter limit elsewhere. Engine Hello has its own independent deadline.
+export function liteStartupBudgetMs(platform: NodeJS.Platform, arch: string): number {
+  return platform === 'win32' && arch === 'x64' ? 60 * 60_000 : 240_000
+}
+
+export const LITE_STARTUP_BUDGET_MS = liteStartupBudgetMs(process.platform, process.arch)
+
 const runtimeFailureIds = new Set([
   '557119380130437', '167901501881615', '909881588869998', '238445268715653', '629516520032776',
   '829668204692402', '940867693505835', '268414538656215', '461913749389940', '298958267345728',

@@ -11,7 +11,7 @@ import { test } from 'node:test'
 import { transformSync } from 'esbuild'
 import { encodeLengthDelimitedFrame } from './length-delimited-framing.ts'
 import { launchRuntimeWithExecutable, type LaunchRuntimeOptions } from './lite-runtime-service.ts'
-import { LITE_RUNTIME_STARTUP_TIMEOUT } from './runtime-startup.ts'
+import { LITE_RUNTIME_STARTUP_TIMEOUT, LITE_STARTUP_BUDGET_MS, liteStartupBudgetMs } from './runtime-startup.ts'
 import { diagnosticNumber } from '../shared/diagnostic-number.ts'
 
 const owner = new URL('./engine-client.ts', import.meta.url).href
@@ -155,6 +155,36 @@ test('the Engine launches zero-arg runtime supervisor, waits for ACK before Hell
       await client.stop()
     })
 
+    await t.test('only Windows x64 has the longer startup deadline', () => {
+      assert.equal(liteStartupBudgetMs('win32', 'x64'), 3_600_000)
+      assert.equal(liteStartupBudgetMs('linux', 'x64'), 240_000)
+      assert.equal(liteStartupBudgetMs('darwin', 'arm64'), 240_000)
+      assert.equal(liteStartupBudgetMs('win32', 'arm64'), 240_000)
+    })
+
+    await t.test('a late ACK still requires a valid Hello before ready', async sub => {
+      run()
+      sub.mock.timers.enable({ apis: ['setTimeout'] })
+      const client = new EngineClient()
+      sub.after(() => client.stop())
+      const start = client.start()
+      await turn()
+      assert.ok(activeProcess)
+      sub.mock.timers.tick(Math.min(50 * 60_000, LITE_STARTUP_BUDGET_MS - 1000))
+      await turn()
+      assert.equal(client.diagnosticSnapshot().state, 'starting')
+      assert.equal(helloFrames, 0)
+      activeProcess.stderr.write(ack)
+      await turn()
+      await turn()
+      assert.equal(helloFrames, 1)
+      assert.equal(trace.includes('public-ready'), false)
+      receiveHello()
+      assert.equal((await start).state, 'ready')
+      sub.mock.timers.tick(LITE_STARTUP_BUDGET_MS)
+      assert.equal(client.getStatus().state, 'ready')
+    })
+
     await t.test('an ended Engine reports an unexplained process exit', async sub => {
       run()
       const client = new EngineClient()
@@ -190,7 +220,12 @@ test('the Engine launches zero-arg runtime supervisor, waits for ACK before Hell
         if (failure === 'exit with ACK') { activeProcess?.stderr.write(ack); activeProcess?.exit(1) }
         if (failure === 'denial with ACK') { activeProcess?.stderr.write(ack); activeProcess?.stderr.write(deny) }
         if (failure === 'cancelled') await client.stop()
-        if (failure === 'timeout') sub.mock.timers.tick(240_000)
+        if (failure === 'timeout') {
+          sub.mock.timers.tick(LITE_STARTUP_BUDGET_MS - 1)
+          await turn()
+          assert.equal(client.diagnosticSnapshot().state, 'starting')
+          sub.mock.timers.tick(1)
+        }
         const result = await start
         assert.equal(result.state, 'unavailable')
         if (failure === 'timeout') assert.equal(result.errorCode, LITE_RUNTIME_STARTUP_TIMEOUT)
