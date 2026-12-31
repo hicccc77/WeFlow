@@ -11,7 +11,7 @@ import { test } from 'node:test'
 import { transformSync } from 'esbuild'
 import { encodeLengthDelimitedFrame } from './length-delimited-framing.ts'
 import { launchRuntimeWithExecutable, type LaunchRuntimeOptions } from './lite-runtime-service.ts'
-import { LITE_RUNTIME_STARTUP_TIMEOUT } from './runtime-startup.ts'
+import { LITE_RUNTIME_STARTUP_TIMEOUT, LITE_STARTUP_BUDGET_MS, liteStartupBudgetMs } from './runtime-startup.ts'
 import { diagnosticNumber } from '../shared/diagnostic-number.ts'
 
 const owner = new URL('./engine-client.ts', import.meta.url).href
@@ -155,6 +155,13 @@ test('the Engine launches zero-arg runtime supervisor, waits for ACK before Hell
       await client.stop()
     })
 
+    await t.test('only Windows x64 gets the longer startup budget', () => {
+      assert.equal(liteStartupBudgetMs('win32', 'x64'), 60 * 60_000)
+      assert.equal(liteStartupBudgetMs('win32', 'arm64'), 240_000)
+      assert.equal(liteStartupBudgetMs('linux', 'x64'), 240_000)
+      assert.equal(liteStartupBudgetMs('darwin', 'arm64'), 240_000)
+    })
+
     await t.test('an ended Engine reports an unexplained process exit', async sub => {
       run()
       const client = new EngineClient()
@@ -190,7 +197,12 @@ test('the Engine launches zero-arg runtime supervisor, waits for ACK before Hell
         if (failure === 'exit with ACK') { activeProcess?.stderr.write(ack); activeProcess?.exit(1) }
         if (failure === 'denial with ACK') { activeProcess?.stderr.write(ack); activeProcess?.stderr.write(deny) }
         if (failure === 'cancelled') await client.stop()
-        if (failure === 'timeout') sub.mock.timers.tick(240_000)
+        if (failure === 'timeout') {
+          sub.mock.timers.tick(LITE_STARTUP_BUDGET_MS - 1)
+          await turn()
+          assert.equal(client.diagnosticSnapshot().state, 'starting')
+          sub.mock.timers.tick(1)
+        }
         const result = await start
         assert.equal(result.state, 'unavailable')
         if (failure === 'timeout') assert.equal(result.errorCode, LITE_RUNTIME_STARTUP_TIMEOUT)

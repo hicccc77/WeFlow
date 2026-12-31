@@ -43,6 +43,19 @@ test('startup spans retain the first complete rejection through abort and ignore
   assert.ok(records.every(row => row.attempt === 7))
 })
 
+test('a slow Windows handshake keeps its full diagnostic duration', {
+  skip: process.platform !== 'win32' || process.arch !== 'x64'
+}, () => {
+  const rows: DiagnosticEvent[] = []
+  const controller = new AbortController()
+  let now = 0
+  const attempt = observeStartupAttempt(row => rows.push(row), 1, controller.signal, () => now)
+  const finish = attempt.begin('startup_watch_handshake', controller.signal)
+  now = 50 * 60_000
+  finish('completed')
+  assert.equal(rows[0]?.durationMs, now)
+})
+
 test('a timed-out or cancelled attempt never emits a completed handshake', () => {
   const rows: DiagnosticEvent[] = []
   const controller = new AbortController()

@@ -7,6 +7,16 @@ import { diagnosticNumber, registeredDiagnosticCode } from '../shared/diagnostic
 export const LITE_NATIVE_LAUNCHER = process.platform === 'win32' ? 'weflow-lite-launch.exe' : 'weflow-lite-launch'
 export const LITE_RUNTIME_STARTUP_TIMEOUT = 'LITE_RUNTIME_STARTUP_TIMEOUT'
 
+// Some Windows x64 machines spend tens of minutes verifying the 233 MiB host
+// binary before the watch handshake (~85-125 KB/s, see #1348 / #1377), which
+// the 240 s budget can never finish. Give Windows x64 60 minutes; other
+// platforms keep 240 s. Engine Hello keeps its own independent 180 s deadline.
+export function liteStartupBudgetMs(platform: NodeJS.Platform, arch: string): number {
+  return platform === 'win32' && arch === 'x64' ? 60 * 60_000 : 240_000
+}
+
+export const LITE_STARTUP_BUDGET_MS = liteStartupBudgetMs(process.platform, process.arch)
+
 const runtimeFailureIds = new Set([
   '557119380130437', '167901501881615', '909881588869998', '238445268715653', '629516520032776',
   '829668204692402', '940867693505835', '268414538656215', '461913749389940', '298958267345728',
